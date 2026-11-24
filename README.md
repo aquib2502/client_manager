@@ -16,6 +16,9 @@ npm install
 docker compose -f docker-compose.dev.yml up -d --wait   # PostgreSQL on localhost:5433
 cp .env.example .env
 npm run db:migrate -w @cm/api                           # creates all tables
+# also create the test database once:
+#   docker exec insurance-crm-db-1 psql -U cm -d clientmanager -c "CREATE DATABASE clientmanager_test"
+#   DATABASE_URL=postgresql://cm:cm@localhost:5433/clientmanager_test npm run db:deploy -w @cm/api
 ```
 
 ## Run

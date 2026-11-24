@@ -8,7 +8,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "db:migrate": "prisma migrate dev --schema ../../prisma/schema.prisma",
-    "db:generate": "prisma generate --schema ../../prisma/schema.prisma"
+    "db:generate": "prisma generate --schema ../../prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema ../../prisma/schema.prisma"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
