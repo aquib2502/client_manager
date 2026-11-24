@@ -1,5 +1,6 @@
-import Fastify from "fastify";
 import { loadEnv } from "./env";
+import { prisma } from "./db";
+import { buildApp } from "./app";
 
 let env;
 try {
@@ -9,5 +10,5 @@ try {
   process.exit(1);
 }
 
-const app = Fastify({ logger: true });
+const app = buildApp({ prisma });
 await app.listen({ port: env.PORT, host: "0.0.0.0" });
