@@ -3,7 +3,9 @@ import { calcProfit } from "./profit";
 
 describe("calcProfit", () => {
   it("subtracts buy price and all expenses from sell price", () => {
-    expect(calcProfit({ sellPrice: 260000, buyPrice: 200000, expenses: [15000, 7000, 3000] })).toBe(35000);
+    expect(calcProfit({ sellPrice: 260000, buyPrice: 200000, expenses: [15000, 7000, 3000] })).toBe(
+      35000,
+    );
   });
   it("works with no expenses", () => {
     expect(calcProfit({ sellPrice: 90000, buyPrice: 70000, expenses: [] })).toBe(20000);

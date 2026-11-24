@@ -1,9 +1,7 @@
 import { z } from "zod";
 
 const schema = z.object({
-  DATABASE_URL: z
-    .string({ required_error: "is required" })
-    .regex(/^postgres(ql)?:\/\//, "must start with postgresql://"),
+  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must start with postgresql://"),
   PORT: z.coerce.number().int().positive().default(4000),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

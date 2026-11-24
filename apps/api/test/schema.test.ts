@@ -32,14 +32,20 @@ describe("schema", () => {
   it("stores mobile numbers exactly as typed", async () => {
     const a = await prisma.client.create({ data: { name: "A", mobile: "+919920732667" } });
     const b = await prisma.client.create({ data: { name: "B", mobile: "09920732667" } });
-    expect((await prisma.client.findUniqueOrThrow({ where: { id: a.id } })).mobile).toBe("+919920732667");
-    expect((await prisma.client.findUniqueOrThrow({ where: { id: b.id } })).mobile).toBe("09920732667");
+    expect((await prisma.client.findUniqueOrThrow({ where: { id: a.id } })).mobile).toBe(
+      "+919920732667",
+    );
+    expect((await prisma.client.findUniqueOrThrow({ where: { id: b.id } })).mobile).toBe(
+      "09920732667",
+    );
   });
 
   it("defaults renewal_status to follow_up with only client and vehicle given", async () => {
     const client = await prisma.client.create({ data: { name: "A" } });
     const vehicle = await prisma.vehicle.create({ data: {} });
-    const policy = await prisma.policy.create({ data: { clientId: client.id, vehicleId: vehicle.id } });
+    const policy = await prisma.policy.create({
+      data: { clientId: client.id, vehicleId: vehicle.id },
+    });
     expect(policy.renewalStatus).toBe("follow_up");
   });
 
