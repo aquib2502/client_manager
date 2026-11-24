@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RenewalStatus {
+  follow_up
+  promised
+  renewed
+  lost
+  other
+}
+
+enum DealStatus {
+  in_stock
+  sold
+}
+
+enum PolicyType {
+  New
+  Rollover
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Client {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  mobile      String?
+  altMobile   String?       @map("alt_mobile")
+  email       String?
+  address     String?
+  notes       String?
+  deletedAt   DateTime?     @map("deleted_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  policies    Policy[]
+  soldDeals   VehicleDeal[] @relation("DealSeller")
+  boughtDeals VehicleDeal[] @relation("DealBuyer")
+
+  @@index([mobile])
+  @@map("clients")
+}
+
+model Vehicle {
+  id        String        @id @default(uuid()) @db.Uuid
+  regNo     String?       @unique @map("reg_no")
+  makeModel String?       @map("make_model")
+  regYear   Int?          @map("reg_year")
+  fuel      String?
+  ccGvw     String?       @map("cc_gvw")
+  seating   Int?
+  engineNo  String?       @map("engine_no")
+  chassisNo String?       @map("chassis_no")
+  kind      String?
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  policies  Policy[]
+  deals     VehicleDeal[]
+
+  @@map("vehicles")
+}
+
+model Policy {
+  id                 String        @id @default(uuid()) @db.Uuid
+  clientId           String        @map("client_id") @db.Uuid
+  vehicleId          String        @map("vehicle_id") @db.Uuid
+  renewalOfId        String?       @map("renewal_of") @db.Uuid
+  policyType         PolicyType?   @map("policy_type")
+  lob                String?
+  insurer            String?
+  product            String?
+  subProduct         String?       @map("sub_product")
+  policyNo           String?       @unique @map("policy_no")
+  proposalNo         String?       @map("proposal_no")
+  loginDate          DateTime?     @map("login_date") @db.Date
+  issuanceDate       DateTime?     @map("issuance_date") @db.Date
+  startDate          DateTime?     @map("start_date") @db.Date
+  endDate            DateTime?     @map("end_date") @db.Date
+  dueDate            DateTime?     @map("due_date") @db.Date
+  netPremium         Decimal?      @map("net_premium") @db.Decimal(12, 2)
+  gstAmt             Decimal?      @map("gst_amt") @db.Decimal(12, 2)
+  grossPremium       Decimal?      @map("gross_premium") @db.Decimal(12, 2)
+  sumAssured         Decimal?      @map("sum_assured") @db.Decimal(12, 2)
+  odPremium          Decimal?      @map("od_premium") @db.Decimal(12, 2)
+  tpPremium          Decimal?      @map("tp_premium") @db.Decimal(12, 2)
+  ncbPercent         Int?          @map("ncb_percent")
+  commissionBasedOn  String?       @map("commission_based_on")
+  creditedPremium    Decimal?      @map("credited_premium") @db.Decimal(12, 2)
+  paymentMode        String?       @map("payment_mode")
+  premiumPaymentMode String?       @map("premium_payment_mode")
+  premiumPaymentTerm Int?          @map("premium_payment_term")
+  policyTerm         Int?          @map("policy_term")
+  associateCode      String?       @map("associate_code")
+  associateName      String?       @map("associate_name")
+  rmSaName           String?       @map("rm_sa_name")
+  bmName             String?       @map("bm_name")
+  policyCopyStatus   String?       @map("policy_copy_status")
+  issueStatus        String?       @map("issue_status")
+  renewalStatus      RenewalStatus @default(follow_up) @map("renewal_status")
+  notes              String?
+  deletedAt          DateTime?     @map("deleted_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  client      Client       @relation(fields: [clientId], references: [id])
+  vehicle     Vehicle      @relation(fields: [vehicleId], references: [id])
+  renewalOf   Policy?      @relation("Renewal", fields: [renewalOfId], references: [id])
+  renewals    Policy[]     @relation("Renewal")
+  followUps   FollowUp[]
+  attachments Attachment[]
+
+  @@index([dueDate])
+  @@index([renewalStatus, dueDate])
+  @@index([clientId])
+  @@map("policies")
+}
+
+model FollowUp {
+  id               String    @id @default(uuid()) @db.Uuid
+  policyId         String    @map("policy_id") @db.Uuid
+  date             DateTime  @db.Date
+  note             String?
+  outcome          String?
+  nextReminderDate DateTime? @map("next_reminder_date") @db.Date
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  policy           Policy    @relation(fields: [policyId], references: [id])
+
+  @@index([nextReminderDate])
+  @@map("follow_ups")
+}
+
+model VehicleDeal {
+  id             String     @id @default(uuid()) @db.Uuid
+  vehicleId      String     @map("vehicle_id") @db.Uuid
+  status         DealStatus @default(in_stock)
+  sellerClientId String?    @map("seller_client_id") @db.Uuid
+  sellerName     String?    @map("seller_name")
+  sellerMobile   String?    @map("seller_mobile")
+  buyDate        DateTime?  @map("buy_date") @db.Date
+  buyPrice       Decimal?   @map("buy_price") @db.Decimal(12, 2)
+  buyerClientId  String?    @map("buyer_client_id") @db.Uuid
+  buyerName      String?    @map("buyer_name")
+  buyerMobile    String?    @map("buyer_mobile")
+  sellDate       DateTime?  @map("sell_date") @db.Date
+  sellPrice      Decimal?   @map("sell_price") @db.Decimal(12, 2)
+  notes          String?
+  deletedAt      DateTime?  @map("deleted_at")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  vehicle     Vehicle       @relation(fields: [vehicleId], references: [id])
+  seller      Client?       @relation("DealSeller", fields: [sellerClientId], references: [id])
+  buyer       Client?       @relation("DealBuyer", fields: [buyerClientId], references: [id])
+  expenses    DealExpense[]
+  attachments Attachment[]
+
+  @@map("vehicle_deals")
+}
+
+model DealExpense {
+  id        String      @id @default(uuid()) @db.Uuid
+  dealId    String      @map("deal_id") @db.Uuid
+  date      DateTime?   @db.Date
+  amount    Decimal     @db.Decimal(12, 2)
+  category  String?
+  note      String?
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  deal      VehicleDeal @relation(fields: [dealId], references: [id])
+
+  @@map("deal_expenses")
+}
+
+model Attachment {
+  id        String       @id @default(uuid()) @db.Uuid
+  dealId    String?      @map("deal_id") @db.Uuid
+  policyId  String?      @map("policy_id") @db.Uuid
+  path      String
+  thumbPath String?      @map("thumb_path")
+  mime      String
+  sizeBytes Int          @map("size_bytes")
+  caption   String?
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  deal      VehicleDeal? @relation(fields: [dealId], references: [id])
+  policy    Policy?      @relation(fields: [policyId], references: [id])
+
+  @@map("attachments")
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
