@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { telUrl, whatsappUrl } from "@cm/shared";
+import { ClientPolicies } from "../../../../components/ClientPolicies";
 import { UndoToast } from "../../../../components/UndoToast";
 import { deleteClient, getClient, restoreClient, type ClientDto } from "../../../../lib/clientsApi";
 
@@ -110,6 +111,8 @@ export default function ClientPage() {
             {client.address && <Detail label="Address">{client.address}</Detail>}
             {client.notes && <Detail label="Notes">{client.notes}</Detail>}
           </dl>
+
+          <ClientPolicies clientId={client.id} />
 
           <div className="flex gap-2">
             <Link
