@@ -10,5 +10,9 @@ try {
   process.exit(1);
 }
 
-const app = buildApp({ prisma });
+const app = buildApp({
+  prisma,
+  sessionSecret: env.SESSION_SECRET,
+  secureCookies: env.NODE_ENV === "production",
+});
 await app.listen({ port: env.PORT, host: "0.0.0.0" });

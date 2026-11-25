@@ -1,12 +1,18 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
+import { registerAuth } from "./auth/routes";
 
 export interface AppDeps {
-  prisma: Pick<PrismaClient, "$queryRaw">;
+  prisma: Pick<PrismaClient, "$queryRaw" | "user">;
+  sessionSecret: string;
+  secureCookies: boolean;
 }
 
-export function buildApp({ prisma }: AppDeps): FastifyInstance {
+export function buildApp(deps: AppDeps): FastifyInstance {
+  const { prisma } = deps;
   const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
+
+  app.register(registerAuth, deps);
 
   app.get("/api/health", async (_req, reply) => {
     try {
