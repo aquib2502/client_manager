@@ -55,3 +55,10 @@ export function renewalDates(prev: {
   const endDate = addYearsClamped(end, 1);
   return { startDate: addDays(end, 1), endDate, dueDate: endDate };
 }
+
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  const [fy, fm, fd] = must(from);
+  const [ty, tm, td] = must(to);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+}

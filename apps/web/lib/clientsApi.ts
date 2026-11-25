@@ -41,7 +41,7 @@ export class ApiError extends Error {
 const NO_CONNECTION = "Can't reach the server. Check your connection.";
 const SERVER_TROUBLE = "Something went wrong on the server. Try again.";
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init: RequestInit = {},
   fetcher: typeof fetch = fetch,

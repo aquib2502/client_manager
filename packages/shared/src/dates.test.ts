@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addYearsClamped, isValidDay, renewalDates, todayIso } from "./dates";
+import { addDays, addYearsClamped, daysBetween, isValidDay, renewalDates, todayIso } from "./dates";
 
 describe("isValidDay", () => {
   it("accepts only real YYYY-MM-DD dates", () => {
@@ -53,5 +53,15 @@ describe("renewalDates", () => {
   it("returns null when both dates are missing", () => {
     expect(renewalDates({})).toBeNull();
     expect(renewalDates({ endDate: null, dueDate: null })).toBeNull();
+  });
+});
+
+describe("daysBetween", () => {
+  it("counts whole days, negative when going back, across leap days and year ends", () => {
+    expect(daysBetween("2026-11-25", "2026-11-25")).toBe(0);
+    expect(daysBetween("2026-11-25", "2026-12-25")).toBe(30);
+    expect(daysBetween("2026-11-25", "2026-11-24")).toBe(-1);
+    expect(daysBetween("2024-02-28", "2024-03-01")).toBe(2);
+    expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
   });
 });
