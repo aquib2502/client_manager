@@ -5,6 +5,7 @@ const sample = {
   today: "2026-11-25",
   windowDays: 30,
   counts: { reminders: 0, overdue: 0, dueSoon: 0 },
+  truncated: { overdue: false, dueSoon: false },
   reminders: [],
   overdue: [],
   dueSoon: [],

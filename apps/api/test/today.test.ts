@@ -181,6 +181,40 @@ describe("item contents", () => {
   });
 });
 
+describe("large lists never hide a due reminder", () => {
+  it("keeps reminders when there are far more overdue policies than the list limit", async () => {
+    // 230 overdue policies (more than the per-section limit of 200)...
+    await prisma.policy.createMany({
+      data: Array.from({ length: 230 }, (_, i) => ({
+        clientId,
+        policyNo: `BULK-${i}`,
+        dueDate: d(i % 2 === 0 ? "2025-01-15" : "2026-11-01"),
+      })),
+    });
+    // ...plus a promised call whose policy is due far in the future, and one with no due date at all.
+    const far = await policy("FAR-REMINDER", { dueDate: d("2027-12-31") });
+    await followUp(far.id, "2026-11-20", "2026-11-24");
+    const none = await policy("NO-DUE-DATE", { dueDate: null });
+    await followUp(none.id, "2026-11-20", "2026-11-25");
+
+    const t = await today();
+    expect(numbers(t.reminders).sort()).toEqual(["FAR-REMINDER", "NO-DUE-DATE"]);
+    expect(t.overdue).toHaveLength(200);
+    expect(t.counts.overdue).toBe(230); // the true total, not the list length
+    expect(t.truncated).toEqual({ overdue: true, dueSoon: false });
+    // the most overdue come first
+    expect(t.overdue[0].dueDate).toBe("2025-01-15");
+    // nothing is shown twice
+    const all = [...t.reminders, ...t.overdue, ...t.dueSoon].map((i: { id: string }) => i.id);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("reports no truncation for a normal day", async () => {
+    await policy("ONE", { dueDate: d("2026-11-20") });
+    expect((await today()).truncated).toEqual({ overdue: false, dueSoon: false });
+  });
+});
+
 describe("time zone and auth", () => {
   it("at 20:00 UTC it is already the next day in India", async () => {
     const late = await authedApp({ now: () => new Date("2026-11-25T20:00:00Z") });

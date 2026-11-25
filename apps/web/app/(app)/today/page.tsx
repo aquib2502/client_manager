@@ -9,6 +9,7 @@ function Section({
   title,
   hint,
   items,
+  total,
   today,
   onChanged,
   accent,
@@ -16,6 +17,8 @@ function Section({
   title: string;
   hint: string;
   items: TodayItem[];
+  /** True number of policies in this section (may exceed the rows shown). */
+  total: number;
   today: string;
   onChanged: () => void;
   accent: string;
@@ -25,7 +28,7 @@ function Section({
     <section aria-label={title} className="space-y-2">
       <div className="flex items-baseline justify-between">
         <h2 className={`text-base font-bold ${accent}`}>
-          {title} <span className="text-sm font-semibold">({items.length})</span>
+          {title} <span className="text-sm font-semibold">({total})</span>
         </h2>
         <span className="text-xs text-slate-500">{hint}</span>
       </div>
@@ -34,6 +37,11 @@ function Section({
           <TodayRow key={i.id} item={i} today={today} onChanged={onChanged} />
         ))}
       </ul>
+      {total > items.length && (
+        <p className="text-center text-xs text-slate-500">
+          Showing the first {items.length} of {total}. Log or renew some to see the rest.
+        </p>
+      )}
     </section>
   );
 }
@@ -108,6 +116,7 @@ export default function TodayPage() {
               hint="You asked to be reminded"
               accent="text-blue-700"
               items={data.reminders}
+              total={data.counts.reminders}
               today={data.today}
               onChanged={load}
             />
@@ -116,6 +125,7 @@ export default function TodayPage() {
               hint="Past the due date"
               accent="text-rose-700"
               items={data.overdue}
+              total={data.counts.overdue}
               today={data.today}
               onChanged={load}
             />
@@ -124,6 +134,7 @@ export default function TodayPage() {
               hint={`Next ${data.windowDays} days`}
               accent="text-amber-700"
               items={data.dueSoon}
+              total={data.counts.dueSoon}
               today={data.today}
               onChanged={load}
             />

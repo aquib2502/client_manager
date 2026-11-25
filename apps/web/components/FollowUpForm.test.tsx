@@ -104,3 +104,20 @@ describe("FollowUpForm", () => {
     expect(saveButton().disabled).toBe(false);
   });
 });
+
+describe("FollowUpForm on a page with several forms", () => {
+  it("gives each form its own field ids so labels point at the right field", () => {
+    render(
+      <>
+        <FollowUpForm today={TODAY} onSubmit={vi.fn()} />
+        <FollowUpForm today={TODAY} onSubmit={vi.fn()} />
+      </>,
+    );
+    const notes = screen.getAllByLabelText(/^note/i) as HTMLTextAreaElement[];
+    expect(notes).toHaveLength(2);
+    expect(notes[0]!.id).not.toBe(notes[1]!.id);
+    const reminders = screen.getAllByLabelText(/reminder date/i) as HTMLInputElement[];
+    expect(reminders).toHaveLength(2);
+    expect(reminders[0]!.id).not.toBe(reminders[1]!.id);
+  });
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { addDays, followUpInputSchema, todayIso, type Outcome } from "@cm/shared";
 import type { FollowUpPayload } from "../lib/policiesApi";
 import { OUTCOME_LABELS, OUTCOME_ORDER } from "../lib/labels";
@@ -23,6 +23,9 @@ export function FollowUpForm({
   onSubmit: (payload: FollowUpPayload) => Promise<void>;
   today?: string;
 }) {
+  const uid = useId(); // several forms can be open on one page (Today), so ids must be unique
+  const noteId = `${uid}-note`;
+  const reminderId = `${uid}-reminder`;
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState<Outcome | "">("");
   const [reminder, setReminder] = useState("");
@@ -67,11 +70,11 @@ export function FollowUpForm({
     <form onSubmit={submit} noValidate className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
       <h3 className="font-semibold">Add follow-up</h3>
       <div>
-        <label htmlFor="fu-note" className="mb-1 block text-sm font-medium">
+        <label htmlFor={noteId} className="mb-1 block text-sm font-medium">
           Note
         </label>
         <textarea
-          id="fu-note"
+          id={noteId}
           rows={3}
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -114,11 +117,11 @@ export function FollowUpForm({
             );
           })}
         </div>
-        <label htmlFor="fu-reminder" className="mt-2 mb-1 block text-sm font-medium">
+        <label htmlFor={reminderId} className="mt-2 mb-1 block text-sm font-medium">
           Reminder date
         </label>
         <input
-          id="fu-reminder"
+          id={reminderId}
           type="date"
           value={reminder}
           onChange={(e) => setReminder(e.target.value)}
