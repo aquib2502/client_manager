@@ -6,3 +6,4 @@ uploads/
 coverage/
 .superpowers/
 *.tsbuildinfo
+.playwright-mcp/
