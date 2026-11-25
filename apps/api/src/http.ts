@@ -38,3 +38,8 @@ export const pagingSchema = z.object({
 });
 
 export const MAX_QUERY_LENGTH = 100;
+
+const BACKSLASH = String.fromCharCode(92);
+/** Prisma's `contains` does not escape LIKE wildcards, so do it here: % and _ must match literally. */
+export const escapeLike = (s: string) =>
+  [...s].map((ch) => (ch === BACKSLASH || ch === "%" || ch === "_" ? BACKSLASH + ch : ch)).join("");

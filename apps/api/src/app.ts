@@ -2,9 +2,10 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 import { registerAuth } from "./auth/routes";
 import { registerClientRoutes } from "./clients/routes";
+import { registerVehicleRoutes } from "./vehicles/routes";
 
 export interface AppDeps {
-  prisma: Pick<PrismaClient, "$queryRaw" | "user" | "client">;
+  prisma: Pick<PrismaClient, "$queryRaw" | "user" | "client" | "vehicle">;
   sessionSecret: string;
   secureCookies: boolean;
   /** Which proxy hops to trust for the client IP (rate limiting). Default: loopback only. */
@@ -21,6 +22,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(registerAuth, deps);
 
   registerClientRoutes(app, prisma);
+  registerVehicleRoutes(app, prisma);
 
   app.get("/api/health", async (_req, reply) => {
     try {

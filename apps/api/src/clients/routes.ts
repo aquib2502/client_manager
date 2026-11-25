@@ -1,7 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { clientInputSchema, mobileKey } from "@cm/shared";
-import { MAX_QUERY_LENGTH, isUuid, notFound, pagingSchema, validationError } from "../http";
+import {
+  MAX_QUERY_LENGTH,
+  escapeLike,
+  isUuid,
+  notFound,
+  pagingSchema,
+  validationError,
+} from "../http";
 
 type Db = Pick<PrismaClient, "client" | "$queryRaw">;
 
@@ -18,11 +25,6 @@ const SELECT = {
 } satisfies Prisma.ClientSelect;
 
 const FIELDS = ["name", "mobile", "altMobile", "email", "address", "notes"] as const;
-
-const BACKSLASH = String.fromCharCode(92);
-/** Prisma's `contains` does not escape LIKE wildcards, so do it here: % and _ must match literally. */
-const escapeLike = (s: string) =>
-  [...s].map((ch) => (ch === BACKSLASH || ch === "%" || ch === "_" ? BACKSLASH + ch : ch)).join("");
 
 /** Ids of live clients whose mobile or alt mobile contains these digits (digits only, so no wildcards). */
 async function idsByPhone(db: Db, key: string): Promise<string[]> {
