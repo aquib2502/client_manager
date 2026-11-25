@@ -13,6 +13,7 @@
     "set-password": "tsx --env-file=../../.env src/cli/set-password.ts"
   },
   "dependencies": {
+    "@cm/shared": "^0.0.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.3.0",
     "@node-rs/argon2": "^2.2.2",
