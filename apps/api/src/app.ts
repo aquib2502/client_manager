@@ -1,3 +1,4 @@
+import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 import { registerAuth } from "./auth/routes";
@@ -8,6 +9,7 @@ import { registerFollowUpRoutes } from "./policies/followups";
 import { registerRenewRoute } from "./policies/renew";
 import { registerTodayRoutes } from "./today/routes";
 import { registerSettingsRoutes } from "./settings/routes";
+import { MAX_UPLOAD_BYTES, registerImportRoutes } from "./import/routes";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -38,6 +40,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerFollowUpRoutes(app, prisma, now, timeZone);
   registerTodayRoutes(app, prisma, now, timeZone);
   registerSettingsRoutes(app, prisma);
+  app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+  app.register(async (scope) => registerImportRoutes(scope, prisma));
   registerRenewRoute(app, prisma);
 
   app.get("/api/health", async (_req, reply) => {
