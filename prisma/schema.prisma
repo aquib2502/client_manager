@@ -56,6 +56,8 @@ model Client {
 model Vehicle {
   id        String        @id @default(uuid()) @db.Uuid
   regNo     String?       @unique @map("reg_no")
+  /// Text like "NEW MUMBAI MH 47" for a car not registered yet; never used to match vehicles.
+  regNote   String?       @map("reg_note")
   makeModel String?       @map("make_model")
   regYear   Int?          @map("reg_year")
   fuel      String?

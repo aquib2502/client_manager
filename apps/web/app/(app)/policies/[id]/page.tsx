@@ -12,6 +12,7 @@ import { STATUS_LABELS, StatusBadge } from "../../../../components/StatusBadge";
 import { UndoToast } from "../../../../components/UndoToast";
 import { dueLabel, formatDay } from "../../../../lib/dueLabel";
 import { formatMoney } from "../../../../lib/format";
+import { vehicleLabel } from "../../../../lib/vehicle";
 import {
   addFollowUp,
   deleteFollowUp,
@@ -219,9 +220,8 @@ function PolicyView({ id }: { id: string }) {
 
           <dl className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
             <Detail label="Vehicle">
-              {policy.vehicle
-                ? [policy.vehicle.regNo, policy.vehicle.makeModel].filter(Boolean).join(" · ") ||
-                  "Not added"
+              {policy.vehicle && vehicleLabel(policy.vehicle) !== "No vehicle"
+                ? vehicleLabel(policy.vehicle)
                 : "Not added"}
             </Detail>
             {policy.insurer && <Detail label="Insurer">{policy.insurer}</Detail>}

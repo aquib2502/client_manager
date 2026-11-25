@@ -4,6 +4,7 @@ import { MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { telUrl, todayIso, whatsappUrl } from "@cm/shared";
+import { vehicleLabel } from "../lib/vehicle";
 import { dueLabel, formatDay } from "../lib/dueLabel";
 import { addFollowUp, type FollowUpPayload } from "../lib/policiesApi";
 import type { TodayItem } from "../lib/todayApi";
@@ -33,9 +34,7 @@ export function TodayRow({
   const tel = reachable ? telUrl(client.mobile!) : null;
   const wa = reachable ? whatsappUrl(client.mobile!) : null;
   const due = dueLabel(item.dueDate, today ?? todayIso());
-  const vehicleText = vehicle
-    ? [vehicle.regNo, vehicle.makeModel].filter(Boolean).join(" · ") || "No vehicle"
-    : "No vehicle";
+  const vehicleText = vehicleLabel(vehicle);
 
   async function save(payload: FollowUpPayload) {
     await addFollowUp(item.id, payload);

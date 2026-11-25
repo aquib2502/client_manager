@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { todayIso } from "@cm/shared";
+import { vehicleLabel } from "../lib/vehicle";
 import { dueLabel, formatDay } from "../lib/dueLabel";
 import { listPolicies, type PolicyDto } from "../lib/policiesApi";
 import { StatusBadge } from "./StatusBadge";
@@ -49,9 +50,9 @@ export function ClientPolicies({ clientId }: { clientId: string }) {
                   className="block min-h-11 rounded-xl bg-white p-3 shadow-sm"
                 >
                   <span className="block break-words text-sm font-semibold">
-                    {[p.vehicle?.regNo, p.vehicle?.makeModel].filter(Boolean).join(" · ") ||
-                      p.insurer ||
-                      "Policy"}
+                    {p.vehicle && vehicleLabel(p.vehicle) !== "No vehicle"
+                      ? vehicleLabel(p.vehicle)
+                      : p.insurer || "Policy"}
                   </span>
                   <span className="mt-1 flex items-center justify-between gap-2">
                     <span

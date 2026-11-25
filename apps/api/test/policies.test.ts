@@ -157,6 +157,37 @@ describe("vehicle edits", () => {
   });
 });
 
+describe("registration arrives later", () => {
+  it("typing the real reg no on a policy whose car had none fills that car in (no orphan), and clears the placeholder", async () => {
+    const v = await prisma.vehicle.create({
+      data: { regNote: "NEW MUMBAI MH 47", makeModel: "SWIFT" },
+    });
+    const p = await mk({ dueDate: "2026-12-01" });
+    await prisma.policy.update({ where: { id: p.id }, data: { vehicleId: v.id } });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/policies/${p.id}`,
+      payload: { vehicle: { regNo: "mh 47 ab 1234" } },
+      cookies,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().vehicle).toMatchObject({
+      id: v.id,
+      regNo: "MH47AB1234",
+      regNote: null,
+      makeModel: "SWIFT",
+    });
+    expect(await prisma.vehicle.count()).toBe(1);
+  });
+  it("shows the placeholder text in the vehicle of the policy", async () => {
+    const v = await prisma.vehicle.create({ data: { regNote: "NEW VASAI MH 48" } });
+    const p = await mk({ dueDate: "2026-12-01" });
+    await prisma.policy.update({ where: { id: p.id }, data: { vehicleId: v.id } });
+    const got = (await get(`/api/policies/${p.id}`)).json();
+    expect(got.vehicle).toMatchObject({ regNo: null, regNote: "NEW VASAI MH 48" });
+  });
+});
+
 describe("status cannot be cleared", () => {
   it("answers 400 (not 500) for a null or empty renewalStatus", async () => {
     const p = await mk({ dueDate: "2026-12-01" });

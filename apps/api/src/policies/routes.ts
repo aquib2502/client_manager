@@ -274,7 +274,29 @@ export function registerPolicyRoutes(
         await updateVehicleFields(db, existing.vehicleId, input.vehicle);
         data.vehicleId = existing.vehicleId;
       } else {
-        data.vehicleId = await resolveVehicle(db, input.vehicle);
+        const typed = input.vehicle;
+        let attached = false;
+        if (typed.regNo && existing.vehicleId) {
+          const taken = await db.vehicle.findUnique({
+            where: { regNo: typed.regNo },
+            select: { id: true },
+          });
+          const current = await db.vehicle.findUnique({
+            where: { id: existing.vehicleId },
+            select: { regNo: true },
+          });
+          if (!taken && current && !current.regNo) {
+            // The registration came through for a car that had none (or only a "NEW ..." placeholder).
+            await db.vehicle.update({
+              where: { id: existing.vehicleId },
+              data: { regNo: typed.regNo, regNote: null },
+            });
+            await updateVehicleFields(db, existing.vehicleId, typed);
+            data.vehicleId = existing.vehicleId;
+            attached = true;
+          }
+        }
+        if (!attached) data.vehicleId = await resolveVehicle(db, typed);
       }
     }
     if (input.policyNo) {

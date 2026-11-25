@@ -92,13 +92,35 @@ async function resolveClient(tx: Tx, row: ParsedRow, report: ImportReport): Prom
   return match.id;
 }
 
-async function fillVehicle(tx: Tx, id: string, v: ParsedRow["vehicle"]): Promise<void> {
+const VEHICLE_LABELS: Record<string, string> = {
+  makeModel: "make/model",
+  regYear: "registration year",
+  fuel: "fuel",
+  ccGvw: "CC/GVW",
+  seating: "seating",
+  engineNo: "engine no",
+  chassisNo: "chassis no",
+};
+
+/** Fill blanks on an existing vehicle; where the file disagrees, keep the data and warn. */
+async function fillVehicle(
+  tx: Tx,
+  id: string,
+  row: ParsedRow,
+  report: ImportReport,
+): Promise<void> {
   const existing = await tx.vehicle.findUniqueOrThrow({ where: { id } });
+  const current = existing as unknown as Record<string, unknown>;
   const fill: Record<string, unknown> = {};
   for (const key of VEHICLE_KEYS) {
-    const incoming = v[key];
-    if (incoming !== undefined && (existing as Record<string, unknown>)[key] == null) {
-      fill[key] = incoming;
+    const incoming = row.vehicle[key];
+    if (incoming === undefined) continue;
+    if (current[key] == null) fill[key] = incoming;
+    else if (String(current[key]) !== String(incoming)) {
+      report.warnings.push({
+        rowNumber: row.rowNumber,
+        message: `Vehicle ${existing.regNo ?? existing.regNote ?? ""} already has ${VEHICLE_LABELS[key]} "${String(current[key])}" from another row; this row says "${String(incoming)}" (kept the first)`,
+      });
     }
   }
   if (Object.keys(fill).length > 0) await tx.vehicle.update({ where: { id }, data: fill });
@@ -114,11 +136,11 @@ async function resolveVehicle(
   if (typeof v.regNo === "string") {
     const found = await tx.vehicle.findUnique({ where: { regNo: v.regNo }, select: { id: true } });
     if (found) {
-      await fillVehicle(tx, found.id, v);
+      await fillVehicle(tx, found.id, row, report);
       return found.id;
     }
   } else if (existingVehicleId) {
-    await fillVehicle(tx, existingVehicleId, v);
+    await fillVehicle(tx, existingVehicleId, row, report);
     return existingVehicleId;
   } else if (Object.keys(v).length === 0) {
     return null;

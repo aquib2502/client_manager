@@ -198,6 +198,16 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedWorkbook> {
     if (!anyValue) continue; // blank row
     totalRows++;
 
+    // "NEW MUMBAI MH 47" means "not registered yet": keep the text, never use it to match vehicles.
+    let regNote: string | undefined;
+    if (
+      typeof vehicle.regNo === "string" &&
+      vehicle.regNo.trim().toLowerCase().startsWith("new ")
+    ) {
+      regNote = vehicle.regNo.trim();
+      vehicle.regNo = undefined;
+    }
+
     const name = client.name?.trim();
     if (!name) issues.push("Customer Name is missing");
     else if (name.length > 200) issues.push("Customer Name is too long (max 200 characters)");
@@ -237,6 +247,7 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedWorkbook> {
       problems.push({ rowNumber: r, message: issues.join("; ") });
       continue;
     }
+    if (regNote) parsedVehicle.regNote = regNote;
     if (!parsedPolicy.policyNo) {
       warnings.push("No policy number: this row is created again each time the file is imported");
     }

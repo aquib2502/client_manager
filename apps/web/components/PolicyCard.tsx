@@ -1,6 +1,7 @@
 import { MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
 import { telUrl, todayIso, whatsappUrl } from "@cm/shared";
+import { vehicleLabel } from "../lib/vehicle";
 import { dueLabel, formatDay } from "../lib/dueLabel";
 import type { PolicyDto } from "../lib/policiesApi";
 import { StatusBadge } from "./StatusBadge";
@@ -25,9 +26,7 @@ export function PolicyCard({ policy, today }: { policy: PolicyDto; today?: strin
     closed && policy.dueDate
       ? { text: `Due ${formatDay(policy.dueDate)}`, tone: "none" as const }
       : dueLabel(policy.dueDate, today ?? todayIso());
-  const vehicleText = vehicle
-    ? [vehicle.regNo, vehicle.makeModel].filter(Boolean).join(" · ") || "No vehicle"
-    : "No vehicle";
+  const vehicleText = vehicleLabel(vehicle);
 
   return (
     <li className="rounded-2xl bg-white p-3 shadow-sm">

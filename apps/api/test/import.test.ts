@@ -256,6 +256,66 @@ describe("updating existing policies", () => {
   });
 });
 
+describe("vehicles", () => {
+  it("never merges cars whose registration is a 'NEW ...' placeholder, and keeps the text", async () => {
+    const rows = [
+      row({
+        "Policy No": "N-1",
+        "Customer Name": "New Car One",
+        "Mobile No": 9000000001,
+        "Vehicle Reg No": "NEW MUMBAI MH 47",
+        VehicleMakeModel: "LEXUS RX 350H",
+        "Engine No": "E-1",
+      }),
+      row({
+        "Policy No": "N-2",
+        "Customer Name": "New Car Two",
+        "Mobile No": 9000000002,
+        "Vehicle Reg No": "New Mumbai MH 47",
+        VehicleMakeModel: "LEXUS ES 300",
+        "Engine No": "E-2",
+      }),
+    ];
+    const report = (await importFile("commit", rows)).json();
+    expect(report.created.vehicles).toBe(2);
+    const vehicles = await prisma.vehicle.findMany({ orderBy: { engineNo: "asc" } });
+    expect(vehicles.map((v) => v.regNo)).toEqual([null, null]);
+    expect(vehicles.map((v) => v.regNote)).toEqual(["NEW MUMBAI MH 47", "New Mumbai MH 47"]);
+    expect(vehicles.map((v) => v.makeModel)).toEqual(["LEXUS RX 350H", "LEXUS ES 300"]);
+    // importing again reuses each policy's own vehicle
+    const again = (await importFile("commit", rows)).json();
+    expect(again.created.vehicles).toBe(0);
+    expect(again.unchanged).toBe(2);
+    expect(await prisma.vehicle.count()).toBe(2);
+  });
+
+  it("warns when a shared registration number has different details on another row, and keeps the first", async () => {
+    const rows = [
+      row({
+        "Policy No": "K-1",
+        "Vehicle Reg No": "MH01AA0001",
+        VehicleMakeModel: "KTM DUKE 250",
+        "CC/GVW": 249,
+      }),
+      row({
+        "Policy No": "K-2",
+        "Customer Name": "Other Owner",
+        "Mobile No": 9111111111,
+        "Vehicle Reg No": "MH01AA0001",
+        VehicleMakeModel: "KTM DUKE 200",
+        "CC/GVW": 200,
+      }),
+    ];
+    const report = (await importFile("commit", rows)).json();
+    expect(report.created.vehicles).toBe(1);
+    const messages = report.warnings
+      .map((w: { rowNumber: number; message: string }) => `${w.rowNumber}: ${w.message}`)
+      .join(" | ");
+    expect(messages).toMatch(/3: .*MH01AA0001.*KTM DUKE 250.*KTM DUKE 200/);
+    expect((await prisma.vehicle.findFirstOrThrow()).makeModel).toBe("KTM DUKE 250");
+  });
+});
+
 describe("bad files and access", () => {
   const code = (res: { json: () => { error: { code: string } } }) => res.json().error.code;
 

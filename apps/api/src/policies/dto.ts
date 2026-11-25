@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 
 export const POLICY_INCLUDE = {
   client: { select: { id: true, name: true, mobile: true, deletedAt: true } },
-  vehicle: { select: { id: true, regNo: true, makeModel: true } },
+  vehicle: { select: { id: true, regNo: true, regNote: true, makeModel: true } },
 } satisfies Prisma.PolicyInclude;
 
 type PolicyRow = Prisma.PolicyGetPayload<{ include: typeof POLICY_INCLUDE }>;

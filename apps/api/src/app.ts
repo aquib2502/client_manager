@@ -10,6 +10,7 @@ import { registerRenewRoute } from "./policies/renew";
 import { registerTodayRoutes } from "./today/routes";
 import { registerSettingsRoutes } from "./settings/routes";
 import { MAX_UPLOAD_BYTES, registerImportRoutes } from "./import/routes";
+import { registerExportRoutes } from "./export/routes";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -40,6 +41,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerFollowUpRoutes(app, prisma, now, timeZone);
   registerTodayRoutes(app, prisma, now, timeZone);
   registerSettingsRoutes(app, prisma);
+  registerExportRoutes(app, prisma, now, timeZone);
   app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
   app.register(async (scope) => registerImportRoutes(scope, prisma));
   registerRenewRoute(app, prisma);

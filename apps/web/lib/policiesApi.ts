@@ -42,7 +42,12 @@ export interface PolicyDto {
   createdAt: string;
   updatedAt: string;
   client: { id: string; name: string; mobile: string | null; deleted: boolean };
-  vehicle: { id: string; regNo: string | null; makeModel: string | null } | null;
+  vehicle: {
+    id: string;
+    regNo: string | null;
+    regNote: string | null;
+    makeModel: string | null;
+  } | null;
 }
 
 export interface FollowUpDto {
