@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createClient, deleteClient, listClients } from "./clientsApi";
+import { ApiError, createClient, deleteClient, listClients, restoreClient } from "./clientsApi";
 
 const json = (status: number, body: unknown) =>
   (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -62,5 +62,42 @@ describe("errors", () => {
   it("deleteClient accepts an empty 204 body", async () => {
     const empty = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
     await expect(deleteClient("id-1", empty)).resolves.toBeUndefined();
+  });
+});
+
+describe("requests without a body", () => {
+  const spy = () =>
+    vi.fn(async (url: string, init?: RequestInit) => {
+      void url;
+      void init;
+      return new Response(null, { status: 204 });
+    });
+  const contentType = (init?: RequestInit) => new Headers(init?.headers).get("content-type");
+
+  it("DELETE sends no Content-Type (the server rejects an empty JSON body with 400)", async () => {
+    const fetcher = spy();
+    await deleteClient("id-1", fetcher as unknown as typeof fetch);
+    expect(fetcher.mock.calls[0]![1]?.method).toBe("DELETE");
+    expect(contentType(fetcher.mock.calls[0]![1])).toBeNull();
+  });
+
+  it("restore (POST without a body) sends no Content-Type", async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      void url;
+      void init;
+      return new Response(JSON.stringify({ id: "id-1" }), { status: 200 });
+    });
+    await restoreClient("id-1", fetcher as unknown as typeof fetch);
+    expect(contentType(fetcher.mock.calls[0]![1])).toBeNull();
+  });
+
+  it("requests with a body still send JSON", async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      void url;
+      void init;
+      return new Response(JSON.stringify({ id: "1" }), { status: 201 });
+    });
+    await createClient({ name: "A" }, fetcher as unknown as typeof fetch);
+    expect(contentType(fetcher.mock.calls[0]![1])).toBe("application/json");
   });
 });

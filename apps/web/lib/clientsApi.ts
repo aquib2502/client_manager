@@ -73,11 +73,11 @@ async function request<T>(
   return body as T;
 }
 
-const jsonInit = (method: string, payload?: unknown): RequestInit => ({
-  method,
-  headers: { "Content-Type": "application/json" },
-  body: payload === undefined ? undefined : JSON.stringify(payload),
-});
+/** Only requests that carry a body may say they are JSON: the server rejects an empty JSON body. */
+const jsonInit = (method: string, payload?: unknown): RequestInit =>
+  payload === undefined
+    ? { method }
+    : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) };
 
 export function listClients(
   params: { q?: string; page?: number },
