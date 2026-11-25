@@ -19,6 +19,7 @@ import {
   pagingSchema,
   validationError,
 } from "../http";
+import { applyVehicleEdit, resolveVehicle } from "../vehicles/resolve";
 import { windowDays } from "../settings/window";
 import { POLICY_INCLUDE, toPolicyDto } from "./dto";
 
@@ -81,45 +82,6 @@ export const duplicatePolicyNo = (reply: FastifyReply, existingId?: string) =>
 
 async function liveClientExists(db: Db, id: string): Promise<boolean> {
   return (await db.client.count({ where: { id, deletedAt: null } })) > 0;
-}
-
-const VEHICLE_FIELDS = [
-  "makeModel",
-  "regYear",
-  "fuel",
-  "ccGvw",
-  "seating",
-  "engineNo",
-  "chassisNo",
-  "kind",
-] as const;
-
-/** Apply the vehicle details that were typed (other than the reg no) to an existing vehicle. */
-async function updateVehicleFields(
-  db: Db,
-  id: string,
-  v: NonNullable<PolicyInput["vehicle"]>,
-): Promise<void> {
-  const data: Record<string, unknown> = {};
-  for (const key of VEHICLE_FIELDS) if (v[key] !== undefined) data[key] = v[key];
-  if (Object.keys(data).length > 0) await db.vehicle.update({ where: { id }, data });
-}
-
-/** Find the vehicle with this registration number (updating typed details), or create one. Null when nothing was given. */
-async function resolveVehicle(
-  db: Db,
-  v: NonNullable<PolicyInput["vehicle"]>,
-): Promise<string | null> {
-  if (v.regNo) {
-    const found = await db.vehicle.findUnique({ where: { regNo: v.regNo }, select: { id: true } });
-    if (found) {
-      await updateVehicleFields(db, found.id, v);
-      return found.id;
-    }
-  } else if (!Object.values(v).some((x) => x !== undefined)) {
-    return null;
-  }
-  return (await db.vehicle.create({ data: v, select: { id: true } })).id;
 }
 
 const text = (v: unknown): string | undefined => {
@@ -267,37 +229,9 @@ export function registerPolicyRoutes(
       data.clientId = input.clientId;
     }
     if ("vehicle" in raw) {
-      if (!input.vehicle) {
-        data.vehicleId = null; // vehicle: null removes it from this policy
-      } else if (!input.vehicle.regNo && existing.vehicleId) {
-        // Details typed without a reg no belong to the vehicle the policy already has (no orphans).
-        await updateVehicleFields(db, existing.vehicleId, input.vehicle);
-        data.vehicleId = existing.vehicleId;
-      } else {
-        const typed = input.vehicle;
-        let attached = false;
-        if (typed.regNo && existing.vehicleId) {
-          const taken = await db.vehicle.findUnique({
-            where: { regNo: typed.regNo },
-            select: { id: true },
-          });
-          const current = await db.vehicle.findUnique({
-            where: { id: existing.vehicleId },
-            select: { regNo: true },
-          });
-          if (!taken && current && !current.regNo) {
-            // The registration came through for a car that had none (or only a "NEW ..." placeholder).
-            await db.vehicle.update({
-              where: { id: existing.vehicleId },
-              data: { regNo: typed.regNo, regNote: null },
-            });
-            await updateVehicleFields(db, existing.vehicleId, typed);
-            data.vehicleId = existing.vehicleId;
-            attached = true;
-          }
-        }
-        if (!attached) data.vehicleId = await resolveVehicle(db, typed);
-      }
+      data.vehicleId = input.vehicle
+        ? await applyVehicleEdit(db, existing.vehicleId, input.vehicle)
+        : null;
     }
     if (input.policyNo) {
       const clash = await db.policy.findUnique({

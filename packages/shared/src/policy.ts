@@ -20,11 +20,11 @@ export function outcomeToStatus(outcome: Outcome | undefined): RenewalStatus {
 const blankToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v);
 
 const day = z.string().refine(isValidDay, { message: "Enter a valid date" });
-const optionalDay = z.preprocess(blankToUndefined, day.optional());
+export const optionalDay = z.preprocess(blankToUndefined, day.optional());
 /** The largest amount a numeric(12,2) column can hold. */
 export const MAX_MONEY = 9_999_999_999.99;
 
-const optionalMoney = z.preprocess(
+export const optionalMoney = z.preprocess(
   (v) => {
     const b = blankToUndefined(v);
     return typeof b === "string" ? Number(b) : b;
