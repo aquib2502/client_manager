@@ -2,7 +2,7 @@ import { z } from "zod";
 import { normalizeMobile, normalizeRegNo } from "./normalize";
 
 /** Optional text: trimmed, and an empty string counts as "not given". */
-const optionalText = z
+export const optionalText = z
   .string()
   .optional()
   .transform((v) => {
