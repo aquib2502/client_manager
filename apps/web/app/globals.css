@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #1f2a5a;
+  --color-teal: #14b8a6;
+  --color-canvas: #f5f7fb;
+}
+
+body {
+  background: var(--color-canvas);
+  color: #1e293b;
+  font-family: system-ui, sans-serif;
+}
