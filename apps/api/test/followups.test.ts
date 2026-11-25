@@ -95,6 +95,27 @@ describe("adding a follow-up", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("dates a follow-up with the app time zone's day (20:00 UTC is already tomorrow in India)", async () => {
+    const late = await authedApp({ now: () => new Date("2026-11-25T20:00:00Z") });
+    const res = await late.app.inject({
+      method: "POST",
+      url: `/api/policies/${policyId}/follow-ups`,
+      payload: {},
+      cookies: late.cookies,
+    });
+    expect(res.json().date).toBe("2026-11-26");
+  });
+  it("does not re-open a policy that already has a live renewal", async () => {
+    await app.inject({ method: "POST", url: `/api/policies/${policyId}/renew`, cookies });
+    expect(await status()).toBe("renewed");
+    await add({ note: "just a note after renewal" });
+    expect(await status()).toBe("renewed");
+    await add({ outcome: "no_answer" });
+    expect(await status()).toBe("renewed");
+  });
+});
+
 describe("listing and editing", () => {
   it("lists newest first (by date, then creation)", async () => {
     await add({ date: "2026-11-01", note: "first" });

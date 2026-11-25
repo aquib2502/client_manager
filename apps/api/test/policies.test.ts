@@ -118,6 +118,81 @@ describe("inline vehicle", () => {
   });
 });
 
+describe("vehicle edits", () => {
+  it("accepts vehicle: null on create, and removes the vehicle on edit", async () => {
+    const none = await post({ dueDate: "2026-12-01", vehicle: null });
+    expect(none.statusCode).toBe(201);
+    expect(none.json().vehicle).toBeNull();
+    const p = await mk({ dueDate: "2026-12-01", vehicle: { regNo: "MH04KD6738" } });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/policies/${p.id}`,
+      payload: { vehicle: null },
+      cookies,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().vehicle).toBeNull();
+  });
+  it("updates the make/model of the vehicle found by registration number", async () => {
+    await mk({ dueDate: "2026-12-01", vehicle: { regNo: "MH04KD6738", makeModel: "CRETA" } });
+    const second = await mk({
+      dueDate: "2027-01-01",
+      vehicle: { regNo: "mh 04 kd 6738", makeModel: "CRETA SX" },
+    });
+    expect(second.vehicle.makeModel).toBe("CRETA SX");
+    expect(await prisma.vehicle.count()).toBe(1);
+  });
+  it("editing make/model on a policy whose vehicle has no reg no updates that vehicle (no orphans)", async () => {
+    const p = await mk({ dueDate: "2026-12-01", vehicle: { makeModel: "Activa" } });
+    for (const makeModel of ["Activa 6G", "Activa 125"]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/policies/${p.id}`,
+        payload: { vehicle: { makeModel } },
+        cookies,
+      });
+      expect(res.json().vehicle).toMatchObject({ id: p.vehicle.id, makeModel });
+    }
+    expect(await prisma.vehicle.count()).toBe(1);
+  });
+});
+
+describe("status cannot be cleared", () => {
+  it("answers 400 (not 500) for a null or empty renewalStatus", async () => {
+    const p = await mk({ dueDate: "2026-12-01" });
+    for (const renewalStatus of [null, ""]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/policies/${p.id}`,
+        payload: { renewalStatus },
+        cookies,
+      });
+      expect(res.statusCode, String(renewalStatus)).toBe(400);
+      expect(res.json().error.fields.renewalStatus).toBeTruthy();
+    }
+  });
+});
+
+describe("the calendar day follows the app time zone, not UTC", () => {
+  it("at 20:00 UTC it is already the next day in India: yesterday's policy is overdue", async () => {
+    const late = await authedApp({ now: () => new Date("2026-11-25T20:00:00Z") });
+    await late.app.inject({
+      method: "POST",
+      url: "/api/policies",
+      payload: { clientId, dueDate: "2026-11-25", policyNo: "IST-TODAY" },
+      cookies: late.cookies,
+    });
+    const overdue = (
+      await late.app.inject({
+        method: "GET",
+        url: "/api/policies?due=overdue",
+        cookies: late.cookies,
+      })
+    ).json().items;
+    expect(overdue.map((p: { policyNo: string }) => p.policyNo)).toEqual(["IST-TODAY"]);
+  });
+});
+
 describe("filters", () => {
   const seed = async () => {
     await mk({ dueDate: "2026-11-24", policyNo: "YESTERDAY" });

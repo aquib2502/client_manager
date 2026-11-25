@@ -31,8 +31,12 @@ describe("addYearsClamped", () => {
 });
 
 describe("todayIso", () => {
-  it("formats the given instant in UTC", () => {
-    expect(todayIso(new Date("2026-11-25T23:59:59Z"))).toBe("2026-11-25");
+  it("gives the calendar day in the requested time zone", () => {
+    const evening = new Date("2026-11-25T20:00:00Z");
+    expect(todayIso(evening, "UTC")).toBe("2026-11-25");
+    expect(todayIso(evening, "Asia/Kolkata")).toBe("2026-11-26"); // 01:30 IST the next morning
+    expect(todayIso(evening, "America/Los_Angeles")).toBe("2026-11-25");
+    expect(todayIso(new Date("2026-11-25T23:59:59Z"), "UTC")).toBe("2026-11-25");
   });
 });
 

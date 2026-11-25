@@ -69,6 +69,17 @@ describe("policyInputSchema", () => {
   });
 });
 
+describe("policyInputSchema vehicle", () => {
+  it("accepts vehicle: null (meaning: no vehicle)", () => {
+    const r = policyInputSchema.safeParse({
+      clientId: CLIENT,
+      dueDate: "2026-12-01",
+      vehicle: null,
+    });
+    expect(r.success).toBe(true);
+  });
+});
+
 describe("followUpInputSchema", () => {
   it("accepts an empty object and fills the date with today", () => {
     const r = followUpInputSchema.parse({});

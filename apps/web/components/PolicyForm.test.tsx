@@ -190,3 +190,79 @@ describe("PolicyForm", () => {
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ insurer: "" });
   });
 });
+
+describe("PolicyForm review fixes", () => {
+  it("shows the server message when the error names a field that is not on the form", async () => {
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(400, "validation_error", "Please check the highlighted fields", {
+          vehicle: "bad vehicle",
+        }),
+      );
+    render(<PolicyForm initialClient={picked} onSubmit={onSubmit} />);
+    type(/due date/i, "2026-12-01");
+    save();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/check the highlighted fields/i);
+  });
+
+  it("checks a new client's details before saving and shows the problem next to the client", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <PolicyForm
+        initialClient={{ kind: "new", name: "Asha", mobile: "123" }}
+        onSubmit={onSubmit}
+      />,
+    );
+    type(/due date/i, "2026-12-01");
+    save();
+    expect(await screen.findByText(/valid phone number/i)).toBeTruthy();
+    expect(createClient).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows an error from creating the new client instead of failing silently", async () => {
+    createClient.mockRejectedValue(
+      new ApiError(400, "validation_error", "bad", { name: "Name is too long (max 200)" }),
+    );
+    const onSubmit = vi.fn();
+    render(
+      <PolicyForm initialClient={{ kind: "new", name: "Asha", mobile: "" }} onSubmit={onSubmit} />,
+    );
+    type(/due date/i, "2026-12-01");
+    save();
+    expect(await screen.findByText(/too long/i)).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: /^save/i }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("uses the client picked later, not the one created for the failed first attempt", async () => {
+    createClient.mockResolvedValue({ id: CLIENT, name: "Ravi" } as ClientDto);
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("duplicate policy"))
+      .mockResolvedValueOnce(undefined);
+    render(
+      <PolicyForm initialClient={{ kind: "new", name: "Ravi", mobile: "" }} onSubmit={onSubmit} />,
+    );
+    type(/due date/i, "2026-12-01");
+    save();
+    expect(await screen.findByText("duplicate policy")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /change/i }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kumar" } });
+    // the mocked picker search returns no one, so choose via the new-client route instead
+    fireEvent.click(screen.getByRole("button", { name: /new client/i }));
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Ravi Kumar" } });
+    fireEvent.click(screen.getByRole("button", { name: /use this client/i }));
+    createClient.mockResolvedValue({
+      id: "22222222-2222-4222-8222-222222222222",
+      name: "Ravi Kumar",
+    } as ClientDto);
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1]![0].clientId).toBe("22222222-2222-4222-8222-222222222222");
+  });
+});

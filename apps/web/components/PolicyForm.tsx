@@ -1,8 +1,8 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
-import { policyInputSchema } from "@cm/shared";
+import { useState, type FormEvent } from "react";
+import { clientInputSchema, policyInputSchema } from "@cm/shared";
 import { ApiError, createClient } from "../lib/clientsApi";
 import type { PolicyDto, PolicyPayload } from "../lib/policiesApi";
 import { ClientPicker, type PickedClient } from "./ClientPicker";
@@ -98,7 +98,6 @@ export function PolicyForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
-  const createdClientId = useRef<string | null>(null); // so a retry never creates the client twice
 
   const set = (key: string, v: string) => setValues((s) => ({ ...s, [key]: v }));
 
@@ -123,6 +122,11 @@ export function PolicyForm({
         found[key] ??= issue.message;
       }
     }
+    if (client?.kind === "new") {
+      const check = clientInputSchema.safeParse({ name: client.name, mobile: client.mobile });
+      if (!check.success)
+        found.clientId ??= check.error.issues[0]?.message ?? "Check the client details";
+    }
     if (Object.keys(found).length > 0 || !parsed.success || !client) {
       setErrors(found);
       return;
@@ -131,15 +135,33 @@ export function PolicyForm({
 
     setSaving(true);
     try {
-      let clientId =
-        createdClientId.current ?? (client.kind === "existing" ? client.id : undefined);
+      let clientId = client.kind === "existing" ? client.id : undefined;
       if (!clientId) {
-        const created = await createClient({
-          name: client.name,
-          ...(client.mobile ? { mobile: client.mobile } : {}),
-        });
-        createdClientId.current = created.id;
+        let created;
+        try {
+          created = await createClient({
+            name: client.name,
+            ...(client.mobile ? { mobile: client.mobile } : {}),
+          });
+        } catch (err) {
+          const detail =
+            err instanceof ApiError && err.fields ? Object.values(err.fields)[0] : undefined;
+          setErrors({
+            clientId:
+              detail ?? (err instanceof Error ? err.message : "Could not create the client"),
+          });
+          setSaving(false);
+          return;
+        }
         clientId = created.id;
+        // From here on this is an ordinary existing client: a retry reuses it, and picking
+        // someone else with Change replaces it, so the created one is never used by mistake.
+        setClient({
+          kind: "existing",
+          id: created.id,
+          name: client.name,
+          mobile: client.mobile || null,
+        });
       }
       const payload: PolicyPayload = { ...parsed.data, clientId };
       const vehicle = parsed.data.vehicle;
@@ -160,8 +182,12 @@ export function PolicyForm({
     } catch (err) {
       if (err instanceof ApiError && err.code === "duplicate_policy_no")
         setErrors({ policyNo: err.message });
-      else if (err instanceof ApiError && err.fields) setErrors(err.fields);
-      else setFormError(err instanceof Error ? err.message : "Could not save. Try again.");
+      else if (err instanceof ApiError && err.fields) {
+        setErrors(err.fields);
+        // An error about a field this form does not show must still be visible.
+        const shown = new Set([...ESSENTIAL, ...MORE].map((f) => f.key).concat("clientId"));
+        if (!Object.keys(err.fields).some((k) => shown.has(k))) setFormError(err.message);
+      } else setFormError(err instanceof Error ? err.message : "Could not save. Try again.");
       setSaving(false);
     }
   }

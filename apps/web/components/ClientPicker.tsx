@@ -64,6 +64,7 @@ export function ClientPicker({
             Change
           </button>
         </div>
+        {error && <p className="mt-1 text-sm text-rose-600">{error}</p>}
       </div>
     );
   }

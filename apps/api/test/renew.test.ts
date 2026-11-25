@@ -172,6 +172,37 @@ describe("renew", () => {
     expect(await prisma.policy.count({ where: { renewalOfId: old.id } })).toBe(1);
   });
 
+  it("deleting the only live renewal re-opens the original; restoring it marks the original renewed again", async () => {
+    const old = await create(full);
+    const first = (await renew(old.id)).json();
+    expect((await read(old.id)).renewalStatus).toBe("renewed");
+    await app.inject({ method: "DELETE", url: `/api/policies/${first.id}`, cookies });
+    expect((await read(old.id)).renewalStatus).toBe("follow_up");
+    await app.inject({ method: "POST", url: `/api/policies/${first.id}/restore`, cookies });
+    expect((await read(old.id)).renewalStatus).toBe("renewed");
+  });
+
+  it("will not restore a renewal when another live renewal of the same policy exists (409)", async () => {
+    const old = await create(full);
+    const first = (await renew(old.id)).json();
+    await app.inject({ method: "DELETE", url: `/api/policies/${first.id}`, cookies });
+    const second = (await renew(old.id)).json();
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/policies/${first.id}/restore`,
+      cookies,
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("already_renewed");
+    expect(await prisma.policy.count({ where: { renewalOfId: old.id, deletedAt: null } })).toBe(1);
+    // after the second is deleted, the first can come back
+    await app.inject({ method: "DELETE", url: `/api/policies/${second.id}`, cookies });
+    expect(
+      (await app.inject({ method: "POST", url: `/api/policies/${first.id}/restore`, cookies }))
+        .statusCode,
+    ).toBe(200);
+  });
+
   it("returns 404 for unknown, deleted and non-uuid policies", async () => {
     const old = await create(full);
     await app.inject({ method: "DELETE", url: `/api/policies/${old.id}`, cookies });

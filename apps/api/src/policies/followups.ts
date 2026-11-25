@@ -34,6 +34,7 @@ export function registerFollowUpRoutes(
   app: FastifyInstance,
   db: PrismaClient,
   now: () => Date,
+  timeZone: string,
 ): void {
   const policyAlive = async (id: string) =>
     isUuid(id) && (await db.policy.count({ where: { id, deletedAt: null } })) > 0;
@@ -53,12 +54,12 @@ export function registerFollowUpRoutes(
     if (!(await policyAlive(id))) return notFound(reply);
     const body = objectOf(req.body);
     if (body.date === undefined || body.date === "" || body.date === null)
-      body.date = todayIso(now());
+      body.date = todayIso(now(), timeZone);
     const parsed = followUpInputSchema.safeParse(body);
     if (!parsed.success) return validationError(reply, parsed.error);
     const input = parsed.data;
-    const [row] = await db.$transaction([
-      db.followUp.create({
+    const row = await db.$transaction(async (tx) => {
+      const created = await tx.followUp.create({
         data: {
           policyId: id,
           date: asDate(input.date),
@@ -66,9 +67,17 @@ export function registerFollowUpRoutes(
           outcome: input.outcome ?? null,
           nextReminderDate: input.nextReminderDate ? asDate(input.nextReminderDate) : null,
         },
-      }),
-      db.policy.update({ where: { id }, data: { renewalStatus: outcomeToStatus(input.outcome) } }),
-    ]);
+      });
+      // A policy that already has a live renewal stays "renewed": a late note must not re-open it.
+      const renewals = await tx.policy.count({ where: { renewalOfId: id, deletedAt: null } });
+      if (renewals === 0) {
+        await tx.policy.update({
+          where: { id },
+          data: { renewalStatus: outcomeToStatus(input.outcome) },
+        });
+      }
+      return created;
+    });
     return reply.code(201).send(toFollowUpDto(row));
   });
 

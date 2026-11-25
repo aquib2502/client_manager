@@ -15,6 +15,8 @@ export interface AppDeps {
   trustProxy?: string | string[];
   /** Clock, so tests can fix "today". */
   now?: () => Date;
+  /** IANA zone that defines "today" (default Asia/Kolkata). */
+  timeZone?: string;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -29,8 +31,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerClientRoutes(app, prisma);
   registerVehicleRoutes(app, prisma);
   const now = deps.now ?? (() => new Date());
-  registerPolicyRoutes(app, prisma, now);
-  registerFollowUpRoutes(app, prisma, now);
+  const timeZone = deps.timeZone ?? "Asia/Kolkata";
+  registerPolicyRoutes(app, prisma, now, timeZone);
+  registerFollowUpRoutes(app, prisma, now, timeZone);
   registerRenewRoute(app, prisma);
 
   app.get("/api/health", async (_req, reply) => {

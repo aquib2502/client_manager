@@ -41,8 +41,14 @@ export function addYearsClamped(day: string, years: number): string {
   return format(target);
 }
 
-export function todayIso(now: Date = new Date()): string {
-  return format(now);
+/** The calendar day at `now` in `timeZone` (undefined = the device own zone, which is right in the browser). */
+export function todayIso(now: Date = new Date(), timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 /** Dates of the next policy term: starts the day after this one ends, runs one year. */

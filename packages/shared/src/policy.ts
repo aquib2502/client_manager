@@ -41,7 +41,7 @@ const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
 
 export const policyInputSchema = z.object({
   clientId: z.uuid({ message: "Choose a client" }),
-  vehicle: vehicleInputSchema.optional(),
+  vehicle: vehicleInputSchema.nullable().optional(),
   dueDate: z.string({ message: "Due date is required" }).pipe(day),
   policyType: optionalEnum(POLICY_TYPES),
   lob: optionalText,

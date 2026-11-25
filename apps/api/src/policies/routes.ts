@@ -82,14 +82,39 @@ async function liveClientExists(db: Db, id: string): Promise<boolean> {
   return (await db.client.count({ where: { id, deletedAt: null } })) > 0;
 }
 
-/** Find the vehicle with this registration number, or create one. Returns null when nothing was given. */
+const VEHICLE_FIELDS = [
+  "makeModel",
+  "regYear",
+  "fuel",
+  "ccGvw",
+  "seating",
+  "engineNo",
+  "chassisNo",
+  "kind",
+] as const;
+
+/** Apply the vehicle details that were typed (other than the reg no) to an existing vehicle. */
+async function updateVehicleFields(
+  db: Db,
+  id: string,
+  v: NonNullable<PolicyInput["vehicle"]>,
+): Promise<void> {
+  const data: Record<string, unknown> = {};
+  for (const key of VEHICLE_FIELDS) if (v[key] !== undefined) data[key] = v[key];
+  if (Object.keys(data).length > 0) await db.vehicle.update({ where: { id }, data });
+}
+
+/** Find the vehicle with this registration number (updating typed details), or create one. Null when nothing was given. */
 async function resolveVehicle(
   db: Db,
   v: NonNullable<PolicyInput["vehicle"]>,
 ): Promise<string | null> {
   if (v.regNo) {
     const found = await db.vehicle.findUnique({ where: { regNo: v.regNo }, select: { id: true } });
-    if (found) return found.id;
+    if (found) {
+      await updateVehicleFields(db, found.id, v);
+      return found.id;
+    }
   } else if (!Object.values(v).some((x) => x !== undefined)) {
     return null;
   }
@@ -110,11 +135,16 @@ const text = (v: unknown): string | undefined => {
 const isRenewalStatus = (s: string | undefined): s is (typeof RENEWAL_STATUSES)[number] =>
   s !== undefined && (RENEWAL_STATUSES as readonly string[]).includes(s);
 
-export function registerPolicyRoutes(app: FastifyInstance, db: Db, now: Now): void {
+export function registerPolicyRoutes(
+  app: FastifyInstance,
+  db: Db,
+  now: Now,
+  timeZone: string,
+): void {
   app.get("/api/policies", async (req) => {
     const query = req.query as Record<string, unknown>;
     const { page, pageSize, q } = pagingSchema.parse(query);
-    const today = todayIso(now());
+    const today = todayIso(now(), timeZone);
     const and: Prisma.PolicyWhereInput[] = [{ deletedAt: null }];
 
     const status = text(query.status);
@@ -223,9 +253,14 @@ export function registerPolicyRoutes(app: FastifyInstance, db: Db, now: Now): vo
     const input = parsed.data;
     const existing = await db.policy.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true },
+      select: { id: true, vehicleId: true },
     });
     if (!existing) return notFound(reply);
+    if ("renewalStatus" in raw && input.renewalStatus === undefined) {
+      return fail(reply, 400, "validation_error", "Please check the highlighted fields", {
+        fields: { renewalStatus: "Choose a status" },
+      });
+    }
 
     const data: Record<string, unknown> = columns(input, raw);
     if (input.clientId) {
@@ -237,7 +272,15 @@ export function registerPolicyRoutes(app: FastifyInstance, db: Db, now: Now): vo
       data.clientId = input.clientId;
     }
     if ("vehicle" in raw) {
-      data.vehicleId = input.vehicle ? await resolveVehicle(db, input.vehicle) : null;
+      if (!input.vehicle) {
+        data.vehicleId = null; // vehicle: null removes it from this policy
+      } else if (!input.vehicle.regNo && existing.vehicleId) {
+        // Details typed without a reg no belong to the vehicle the policy already has (no orphans).
+        await updateVehicleFields(db, existing.vehicleId, input.vehicle);
+        data.vehicleId = existing.vehicleId;
+      } else {
+        data.vehicleId = await resolveVehicle(db, input.vehicle);
+      }
     }
     if (input.policyNo) {
       const clash = await db.policy.findUnique({
@@ -264,21 +307,61 @@ export function registerPolicyRoutes(app: FastifyInstance, db: Db, now: Now): vo
   app.delete("/api/policies/:id", async (req, reply) => {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return notFound(reply);
-    const { count } = await db.policy.updateMany({
-      where: { id, deletedAt: null },
-      data: { deletedAt: new Date() },
+    const found = await db.$transaction(async (tx) => {
+      const policy = await tx.policy.findFirst({
+        where: { id, deletedAt: null },
+        select: { renewalOfId: true },
+      });
+      if (!policy) return false;
+      await tx.policy.update({ where: { id }, data: { deletedAt: new Date() } });
+      if (policy.renewalOfId) {
+        // Deleting the only live renewal re-opens the policy it renewed.
+        const others = await tx.policy.count({
+          where: { renewalOfId: policy.renewalOfId, deletedAt: null, id: { not: id } },
+        });
+        if (others === 0) {
+          await tx.policy.updateMany({
+            where: { id: policy.renewalOfId, renewalStatus: "renewed" },
+            data: { renewalStatus: "follow_up" },
+          });
+        }
+      }
+      return true;
     });
-    return count === 0 ? notFound(reply) : reply.code(204).send();
+    return found ? reply.code(204).send() : notFound(reply);
   });
 
   app.post("/api/policies/:id/restore", async (req, reply) => {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return notFound(reply);
-    const { count } = await db.policy.updateMany({
-      where: { id, deletedAt: { not: null } },
-      data: { deletedAt: null },
+    const result = await db.$transaction(async (tx) => {
+      const policy = await tx.policy.findFirst({
+        where: { id, deletedAt: { not: null } },
+        select: { renewalOfId: true },
+      });
+      if (!policy) return "missing" as const;
+      if (policy.renewalOfId) {
+        const sibling = await tx.policy.count({
+          where: { renewalOfId: policy.renewalOfId, deletedAt: null, id: { not: id } },
+        });
+        if (sibling > 0) return "already_renewed" as const;
+        await tx.policy.updateMany({
+          where: { id: policy.renewalOfId, deletedAt: null },
+          data: { renewalStatus: "renewed" },
+        });
+      }
+      await tx.policy.update({ where: { id }, data: { deletedAt: null } });
+      return "ok" as const;
     });
-    if (count === 0) return notFound(reply);
+    if (result === "missing") return notFound(reply);
+    if (result === "already_renewed") {
+      return fail(
+        reply,
+        409,
+        "already_renewed",
+        "Another renewal of the original policy already exists",
+      );
+    }
     const row = await db.policy.findUniqueOrThrow({ where: { id }, include: POLICY_INCLUDE });
     return toPolicyDto(row);
   });
