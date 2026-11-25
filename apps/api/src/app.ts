@@ -4,6 +4,8 @@ import { registerAuth } from "./auth/routes";
 import { registerClientRoutes } from "./clients/routes";
 import { registerVehicleRoutes } from "./vehicles/routes";
 import { registerPolicyRoutes } from "./policies/routes";
+import { registerFollowUpRoutes } from "./policies/followups";
+import { registerRenewRoute } from "./policies/renew";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -26,7 +28,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   registerClientRoutes(app, prisma);
   registerVehicleRoutes(app, prisma);
-  registerPolicyRoutes(app, prisma, deps.now ?? (() => new Date()));
+  const now = deps.now ?? (() => new Date());
+  registerPolicyRoutes(app, prisma, now);
+  registerFollowUpRoutes(app, prisma, now);
+  registerRenewRoute(app, prisma);
 
   app.get("/api/health", async (_req, reply) => {
     try {
