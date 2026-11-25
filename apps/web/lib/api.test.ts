@@ -57,5 +57,10 @@ describe("safeNext", () => {
     expect(safeNext("https://evil.com")).toBe("/today");
     expect(safeNext("/" + String.fromCharCode(92) + "evil.com")).toBe("/today");
     expect(safeNext(null)).toBe("/today");
+    for (const code of [9, 10, 13, 32, 0]) {
+      expect(safeNext("/" + String.fromCharCode(code) + "/evil.com"), "char " + code).toBe(
+        "/today",
+      );
+    }
   });
 });

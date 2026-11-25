@@ -14,5 +14,6 @@ const app = buildApp({
   prisma,
   sessionSecret: env.SESSION_SECRET,
   secureCookies: env.NODE_ENV === "production",
+  trustProxy: env.TRUST_PROXY?.split(",").map((x) => x.trim()),
 });
 await app.listen({ port: env.PORT, host: "0.0.0.0" });

@@ -17,7 +17,9 @@ describe("loadEnv", () => {
     expect(loadEnv(base).PORT).toBe(4000);
   });
   it("rejects a non-postgres DATABASE_URL", () => {
-    expect(() => loadEnv({ ...base, DATABASE_URL: "mysql://u:p@localhost/db" })).toThrow(/DATABASE_URL/);
+    expect(() => loadEnv({ ...base, DATABASE_URL: "mysql://u:p@localhost/db" })).toThrow(
+      /DATABASE_URL/,
+    );
   });
   it("throws naming SESSION_SECRET when missing", () => {
     expect(() => loadEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/SESSION_SECRET/);

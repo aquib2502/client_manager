@@ -7,13 +7,19 @@ import { createSession } from "../src/auth/session";
 const SECRET = "t".repeat(40);
 const PASSWORD = "correct-horse-battery";
 
-const make = (secureCookies = false) => buildApp({ prisma, sessionSecret: SECRET, secureCookies });
+const make = (secureCookies = false, trustProxy?: string | string[]) =>
+  buildApp({ prisma, sessionSecret: SECRET, secureCookies, trustProxy });
 type App = ReturnType<typeof make>;
 
 const login = (app: App, password?: unknown) =>
-  app.inject({ method: "POST", url: "/api/auth/login", payload: password === undefined ? {} : { password } });
+  app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: password === undefined ? {} : { password },
+  });
 
-const cookieOf = (res: Awaited<ReturnType<typeof login>>) => res.cookies.find((c) => c.name === "cm_session");
+const cookieOf = (res: Awaited<ReturnType<typeof login>>) =>
+  res.cookies.find((c) => c.name === "cm_session");
 
 beforeEach(async () => {
   await prisma.user.deleteMany();
@@ -43,7 +49,9 @@ describe("login", () => {
     const missing = await login(app);
     expect(wrong.statusCode).toBe(401);
     expect(missing.statusCode).toBe(401);
-    expect(wrong.json()).toEqual({ error: { code: "invalid_credentials", message: "Wrong password" } });
+    expect(wrong.json()).toEqual({
+      error: { code: "invalid_credentials", message: "Wrong password" },
+    });
     expect(missing.json()).toEqual(wrong.json());
   });
 
@@ -56,7 +64,8 @@ describe("login", () => {
 
   it("allows 5 attempts a minute, then 429 even for the correct password", async () => {
     const app = make();
-    for (let i = 0; i < 5; i++) expect((await login(app, "wrong-wrong-wrong")).statusCode).toBe(401);
+    for (let i = 0; i < 5; i++)
+      expect((await login(app, "wrong-wrong-wrong")).statusCode).toBe(401);
     expect((await login(app, "wrong-wrong-wrong")).statusCode).toBe(429);
     expect((await login(app, PASSWORD)).statusCode).toBe(429);
   });
@@ -66,7 +75,11 @@ describe("session guard", () => {
   it("accepts the cookie issued at login on /api/auth/me", async () => {
     const app = make();
     const c = cookieOf(await login(app, PASSWORD))!;
-    const me = await app.inject({ method: "GET", url: "/api/auth/me", cookies: { cm_session: c.value } });
+    const me = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      cookies: { cm_session: c.value },
+    });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toEqual({ authenticated: true });
   });
@@ -92,10 +105,71 @@ describe("session guard", () => {
   it("clears the cookie on logout", async () => {
     const app = make();
     const c = cookieOf(await login(app, PASSWORD))!;
-    const res = await app.inject({ method: "POST", url: "/api/auth/logout", cookies: { cm_session: c.value } });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/logout",
+      cookies: { cm_session: c.value },
+    });
     expect(res.statusCode).toBe(200);
     const cleared = res.cookies.find((x) => x.name === "cm_session")!;
     expect(cleared.value).toBe("");
     expect(cleared.maxAge === 0 || cleared.expires!.getTime() < Date.now()).toBe(true);
+  });
+});
+
+describe("review fixes", () => {
+  it("does not let a percent-encoded path bypass the guard", async () => {
+    const app = make();
+    for (const url of ["/%61pi/auth/me", "/%61pi/nope", "/api/%61uth/me", "/api/auth/me/"]) {
+      const res = await app.inject({ method: "GET", url });
+      expect(res.statusCode, url).toBe(401);
+    }
+  });
+
+  it("keeps rate-limit buckets per client behind a trusted proxy", async () => {
+    const app = make(false, "loopback");
+    const attempt = (xff: string) =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        payload: { password: "wrong-wrong-wrong" },
+        headers: { "x-forwarded-for": xff },
+        remoteAddress: "127.0.0.1",
+      });
+    for (let i = 0; i < 5; i++) await attempt("198.51.100.1");
+    expect((await attempt("198.51.100.1")).statusCode).toBe(429);
+    expect((await attempt("198.51.100.2")).statusCode).toBe(401);
+  });
+
+  it("ignores X-Forwarded-For from an untrusted peer (cannot dodge the limit by spoofing)", async () => {
+    const app = make(false, "loopback");
+    const attempt = (xff: string) =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        payload: { password: "wrong-wrong-wrong" },
+        headers: { "x-forwarded-for": xff },
+        remoteAddress: "203.0.113.9",
+      });
+    for (let i = 0; i < 5; i++) await attempt(`10.0.0.${i}`);
+    expect((await attempt("10.0.0.99")).statusCode).toBe(429);
+  });
+
+  it("ends existing sessions when the password is changed", async () => {
+    const app = make();
+    const c = cookieOf(await login(app, PASSWORD))!;
+    const ok = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      cookies: { cm_session: c.value },
+    });
+    expect(ok.statusCode).toBe(200);
+    await setPassword(prisma, "a-brand-new-password");
+    const after = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      cookies: { cm_session: c.value },
+    });
+    expect(after.statusCode).toBe(401);
   });
 });

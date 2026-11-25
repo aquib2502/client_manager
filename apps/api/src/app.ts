@@ -6,11 +6,16 @@ export interface AppDeps {
   prisma: Pick<PrismaClient, "$queryRaw" | "user">;
   sessionSecret: string;
   secureCookies: boolean;
+  /** Which proxy hops to trust for the client IP (rate limiting). Default: loopback only. */
+  trustProxy?: string | string[];
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
   const { prisma } = deps;
-  const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
+  const app = Fastify({
+    logger: process.env.NODE_ENV !== "test",
+    trustProxy: deps.trustProxy ?? "loopback",
+  });
 
   app.register(registerAuth, deps);
 
