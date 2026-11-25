@@ -200,6 +200,16 @@ describe("bad and unusual rows", () => {
     expect(problems[3]!.message).toMatch(/ncb/i);
   });
 
+  it("skips a row whose money cell is too large for the database, and imports the rest", async () => {
+    const { rows, problems } = await parse([
+      row({ "Policy No": "BIG", "Sum Assured": 6203951701 * 10 }), // a policy number pasted into the wrong column
+      row({ "Policy No": "FINE" }),
+    ]);
+    expect(rows.map((r) => r.policy.policyNo)).toEqual(["FINE"]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]!.message).toMatch(/sum assured/i);
+  });
+
   it("warns about a missing policy number and keeps the row", async () => {
     const { rows } = await parse([row({ "Policy No": null })]);
     expect(rows[0]!.policy.policyNo).toBeUndefined();

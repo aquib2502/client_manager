@@ -105,6 +105,25 @@ describe("ImportCard", () => {
     expect(screen.queryByRole("button", { name: /import now/i })).toBeNull();
   });
 
+  it("ignores a different file chosen while checking, and never imports a file other than the checked one", async () => {
+    let finishCheck!: (v: unknown) => void;
+    previewImport.mockImplementation(() => new Promise((res) => (finishCheck = res)));
+    commitImport.mockResolvedValue(report({ dryRun: false }));
+    render(<ImportCard />);
+    const a = xlsx("a.xlsx");
+    choose(a);
+    check();
+    expect((screen.getByLabelText(/excel file/i) as HTMLInputElement).disabled).toBe(true);
+    choose(xlsx("b.xlsx")); // ignored while the check runs
+    finishCheck(report());
+    await screen.findByText(/79 policies/i);
+    expect(screen.getByText(/a\.xlsx/)).toBeTruthy();
+    fireEvent.click(importNow());
+    await screen.findByText(/import finished/i);
+    expect(commitImport).toHaveBeenCalledTimes(1);
+    expect(commitImport.mock.calls[0]![0]).toBe(a);
+  });
+
   it("choosing another file clears the previous check", async () => {
     previewImport.mockResolvedValue(report());
     render(<ImportCard />);

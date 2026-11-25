@@ -80,6 +80,26 @@ describe("policyInputSchema vehicle", () => {
   });
 });
 
+describe("policyInputSchema money limits", () => {
+  const base = { clientId: CLIENT, dueDate: "2026-12-01" };
+  it("accepts the largest amount the database can hold and rejects anything bigger", () => {
+    expect(policyInputSchema.safeParse({ ...base, sumAssured: 9999999999.99 }).success).toBe(true);
+    for (const field of [
+      "netPremium",
+      "gstAmt",
+      "grossPremium",
+      "sumAssured",
+      "odPremium",
+      "tpPremium",
+      "creditedPremium",
+    ]) {
+      const r = policyInputSchema.safeParse({ ...base, [field]: 10000000000 });
+      expect(r.success, field).toBe(false);
+    }
+    expect(policyInputSchema.safeParse({ ...base, grossPremium: 1e15 }).success).toBe(false);
+  });
+});
+
 describe("followUpInputSchema", () => {
   it("accepts an empty object and fills the date with today", () => {
     const r = followUpInputSchema.parse({});

@@ -129,7 +129,6 @@ async function fillVehicle(
 async function resolveVehicle(
   tx: Tx,
   row: ParsedRow,
-  existingVehicleId: string | null,
   report: ImportReport,
 ): Promise<string | null> {
   const v = row.vehicle;
@@ -139,9 +138,6 @@ async function resolveVehicle(
       await fillVehicle(tx, found.id, row, report);
       return found.id;
     }
-  } else if (existingVehicleId) {
-    await fillVehicle(tx, existingVehicleId, row, report);
-    return existingVehicleId;
   } else if (Object.keys(v).length === 0) {
     return null;
   }
@@ -153,25 +149,116 @@ async function resolveVehicle(
   return created.id;
 }
 
+/** The policy already exists: keep its client, and warn when the file names someone else. */
+async function checkClient(tx: Tx, clientId: string, row: ParsedRow, report: ImportReport) {
+  const client = await tx.client.findUnique({ where: { id: clientId } });
+  if (!client) return;
+  const norm = (n: string) => n.trim().split(" ").filter(Boolean).join(" ").toLowerCase();
+  if (norm(client.name) !== norm(row.client.name)) {
+    report.warnings.push({
+      rowNumber: row.rowNumber,
+      message: `Policy belongs to "${client.name}" in the app but the file says "${row.client.name}" (kept "${client.name}")`,
+    });
+  } else if (
+    row.client.mobile &&
+    client.mobile &&
+    mobileKey(client.mobile) !== mobileKey(row.client.mobile)
+  ) {
+    report.warnings.push({
+      rowNumber: row.rowNumber,
+      message: `"${client.name}" has phone ${client.mobile} in the app but the file says ${row.client.mobile} (kept the app's number)`,
+    });
+  }
+}
+
+/** The policy already exists: keep its vehicle (filling blanks); attach one only if it had none. */
+async function keepOrAttachVehicle(
+  tx: Tx,
+  row: ParsedRow,
+  vehicleId: string | null,
+  report: ImportReport,
+): Promise<string | null> {
+  if (!vehicleId) return resolveVehicle(tx, row, report);
+  const vehicle = await tx.vehicle.findUnique({ where: { id: vehicleId } });
+  if (
+    vehicle?.regNo &&
+    typeof row.vehicle.regNo === "string" &&
+    vehicle.regNo !== row.vehicle.regNo
+  ) {
+    report.warnings.push({
+      rowNumber: row.rowNumber,
+      message: `Vehicle has registration ${vehicle.regNo} in the app but the file says ${row.vehicle.regNo} (kept ${vehicle.regNo})`,
+    });
+  }
+  await fillVehicle(tx, vehicleId, row, report);
+  return vehicleId;
+}
+
+/** A row without a policy number matches an earlier import of the same policy: same client, due date, insurer and car. */
+async function findNumberlessMatch(tx: Tx, row: ParsedRow, clientId: string) {
+  const dueDate = String(row.policy.dueDate);
+  const insurer = typeof row.policy.insurer === "string" ? row.policy.insurer : null;
+  const candidates = await tx.policy.findMany({
+    where: {
+      policyNo: null,
+      deletedAt: null,
+      clientId,
+      dueDate: toDb("dueDate", dueDate) as Date,
+      insurer,
+    },
+    include: { vehicle: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const v = row.vehicle;
+  return candidates.find((c) => {
+    if (typeof v.regNo === "string") return c.vehicle?.regNo === v.regNo;
+    if (typeof v.regNote === "string")
+      return c.vehicle?.regNote === v.regNote && c.vehicle.makeModel === (v.makeModel ?? null);
+    if (Object.keys(v).length === 0) return c.vehicle === null;
+    return (
+      c.vehicle !== null &&
+      c.vehicle.regNo === null &&
+      c.vehicle.makeModel === (v.makeModel ?? null)
+    );
+  });
+}
+
 async function applyRow(tx: Tx, row: ParsedRow, report: ImportReport): Promise<void> {
-  const policyNo = typeof row.policy.policyNo === "string" ? row.policy.policyNo : null;
-  const existing = policyNo ? await tx.policy.findUnique({ where: { policyNo } }) : null;
-
-  const clientId = await resolveClient(tx, row, report);
-  const vehicleId = await resolveVehicle(tx, row, existing?.vehicleId ?? null, report);
-
-  const incoming: Record<string, unknown> = { clientId, vehicleId };
-  for (const [key, value] of Object.entries(row.policy)) incoming[key] = value;
-
   for (const w of row.warnings) report.warnings.push({ rowNumber: row.rowNumber, message: w });
 
+  const policyNo = typeof row.policy.policyNo === "string" ? row.policy.policyNo : null;
+  let existing = policyNo ? await tx.policy.findUnique({ where: { policyNo } }) : null;
+
+  if (existing?.deletedAt) {
+    // Never update something the owner deleted, and never hide that the row was not used.
+    report.skipped.push({
+      rowNumber: row.rowNumber,
+      message: `Policy ${policyNo} was deleted in the app. Restore it first if this row should update it.`,
+    });
+    return;
+  }
+
+  let clientId: string;
+  if (existing) {
+    clientId = existing.clientId; // an existing policy keeps its client
+    await checkClient(tx, clientId, row, report);
+  } else {
+    clientId = await resolveClient(tx, row, report);
+    if (!policyNo) existing = (await findNumberlessMatch(tx, row, clientId)) ?? null;
+  }
+
   if (!existing) {
-    const data: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(incoming)) data[key] = toDb(key, value);
+    const vehicleId = await resolveVehicle(tx, row, report);
+    const data: Record<string, unknown> = { clientId, vehicleId };
+    for (const [key, value] of Object.entries(row.policy)) data[key] = toDb(key, value);
     await tx.policy.create({ data: data as Prisma.PolicyUncheckedCreateInput });
     report.created.policies++;
     return;
   }
+
+  const vehicleId = await keepOrAttachVehicle(tx, row, existing.vehicleId, report);
+  const incoming: Record<string, unknown> = { ...row.policy };
+  if (!existing.vehicleId && vehicleId) incoming.vehicleId = vehicleId;
 
   const changes: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(incoming)) {

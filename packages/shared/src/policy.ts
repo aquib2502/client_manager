@@ -21,12 +21,19 @@ const blankToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v
 
 const day = z.string().refine(isValidDay, { message: "Enter a valid date" });
 const optionalDay = z.preprocess(blankToUndefined, day.optional());
+/** The largest amount a numeric(12,2) column can hold. */
+export const MAX_MONEY = 9_999_999_999.99;
+
 const optionalMoney = z.preprocess(
   (v) => {
     const b = blankToUndefined(v);
     return typeof b === "string" ? Number(b) : b;
   },
-  z.number({ message: "Enter a number" }).min(0, "Cannot be negative").optional(),
+  z
+    .number({ message: "Enter a number" })
+    .min(0, "Cannot be negative")
+    .max(MAX_MONEY, "Cannot be more than 9,999,999,999.99")
+    .optional(),
 );
 const optionalInt = (min: number, max: number) =>
   z.preprocess(

@@ -249,7 +249,9 @@ export async function parseWorkbook(buffer: Buffer): Promise<ParsedWorkbook> {
     }
     if (regNote) parsedVehicle.regNote = regNote;
     if (!parsedPolicy.policyNo) {
-      warnings.push("No policy number: this row is created again each time the file is imported");
+      warnings.push(
+        "No policy number: this row is matched on client, due date, insurer and vehicle when imported again",
+      );
     }
     rows.push({
       rowNumber: r,

@@ -247,12 +247,92 @@ describe("updating existing policies", () => {
     expect(report.created.policies).toBe(2);
   });
 
-  it("creates a row without a policy number each time, with a warning", async () => {
+  it("recognises a row without a policy number on re-import (same client, vehicle, due date and insurer), so a retry never duplicates it", async () => {
     const rows = [row({ "Policy No": null, "Proposal No": null })];
     const first = (await importFile("commit", rows)).json();
+    expect(first.created.policies).toBe(1);
     expect(first.warnings[0].message).toMatch(/policy number/i);
-    await importFile("commit", rows);
-    expect(await prisma.policy.count()).toBe(2);
+    const again = (await importFile("commit", rows)).json();
+    expect(again.created.policies).toBe(0);
+    expect(again.unchanged).toBe(1);
+    expect(await prisma.policy.count()).toBe(1);
+  });
+
+  it("treats two rows without policy numbers as different policies when the due date differs", async () => {
+    const rows = [
+      row({ "Policy No": null, "Proposal No": null }),
+      row({ "Policy No": null, "Proposal No": null, "Due Date": new Date(Date.UTC(2027, 0, 2)) }),
+    ];
+    expect((await importFile("commit", rows)).json().created.policies).toBe(2);
+    expect((await importFile("commit", rows)).json().created.policies).toBe(0);
+  });
+});
+
+describe("re-importing after the owner edited things in the app", () => {
+  it("keeps a policy with its client and vehicle when the file still has the old name/registration, and warns", async () => {
+    await importFile("commit", two());
+    await prisma.client.updateMany({
+      where: { name: "Asha Kumar" },
+      data: { name: "Asha Kumari" },
+    });
+    await prisma.vehicle.updateMany({
+      where: { regNo: "MH04KD6738" },
+      data: { regNo: "MH04KD9999" },
+    });
+    const clientsBefore = await prisma.client.count();
+    const vehiclesBefore = await prisma.vehicle.count();
+    const report = (await importFile("commit", two())).json();
+    expect(report.created).toEqual({ clients: 0, vehicles: 0, policies: 0 });
+    expect(await prisma.client.count()).toBe(clientsBefore);
+    expect(await prisma.vehicle.count()).toBe(vehiclesBefore);
+    const p = await prisma.policy.findUniqueOrThrow({
+      where: { policyNo: "P-1" },
+      include: { client: true, vehicle: true },
+    });
+    expect(p.client.name).toBe("Asha Kumari");
+    expect(p.vehicle?.regNo).toBe("MH04KD9999");
+    const messages = report.warnings.map((w: { message: string }) => w.message).join(" | ");
+    expect(messages).toMatch(/Asha Kumari/);
+    expect(messages).toMatch(/MH04KD9999/);
+  });
+
+  it("still attaches a vehicle to an existing policy that had none", async () => {
+    await importFile("commit", [
+      row({
+        "Policy No": "P-1",
+        "Vehicle Reg No": null,
+        VehicleMakeModel: null,
+        "Engine No": null,
+        "Chassis No": null,
+        "CC/GVW": null,
+        "Fuel Type": null,
+        SeatingCapacity: null,
+        "Vehicle Reg Date": null,
+      }),
+    ]);
+    expect(
+      (await prisma.policy.findUniqueOrThrow({ where: { policyNo: "P-1" } })).vehicleId,
+    ).toBeNull();
+    const report = (await importFile("commit", [row({ "Policy No": "P-1" })])).json();
+    expect(report.created.vehicles).toBe(1);
+    expect(
+      (await prisma.policy.findUniqueOrThrow({ where: { policyNo: "P-1" } })).vehicleId,
+    ).not.toBeNull();
+  });
+});
+
+describe("policies in the trash", () => {
+  it("skips a row whose policy was deleted, with a reason, and leaves it deleted", async () => {
+    await importFile("commit", two());
+    await prisma.policy.update({ where: { policyNo: "P-1" }, data: { deletedAt: new Date() } });
+    const report = (await importFile("commit", two())).json();
+    expect(report.skipped).toEqual([
+      { rowNumber: 2, message: expect.stringMatching(/deleted|trash/i) },
+    ]);
+    expect(report.unchanged).toBe(1);
+    expect(
+      (await prisma.policy.findUniqueOrThrow({ where: { policyNo: "P-1" } })).deletedAt,
+    ).not.toBeNull();
   });
 });
 

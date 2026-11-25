@@ -37,6 +37,7 @@ export function ImportCard() {
   const busy = useRef(false);
 
   function choose(next: File | null) {
+    if (busy.current) return; // the file being checked or imported must not change underneath the request
     setFile(next);
     setStage("idle");
     setReport(null);
@@ -82,6 +83,7 @@ export function ImportCard() {
             type="file"
             accept=".xlsx"
             className="sr-only"
+            disabled={working}
             onChange={(e) => choose(e.target.files?.[0] ?? null)}
           />
           {file && <p className="text-sm break-words text-slate-600">{file.name}</p>}
