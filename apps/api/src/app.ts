@@ -6,6 +6,8 @@ import { registerVehicleRoutes } from "./vehicles/routes";
 import { registerPolicyRoutes } from "./policies/routes";
 import { registerFollowUpRoutes } from "./policies/followups";
 import { registerRenewRoute } from "./policies/renew";
+import { registerTodayRoutes } from "./today/routes";
+import { registerSettingsRoutes } from "./settings/routes";
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -34,6 +36,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const timeZone = deps.timeZone ?? "Asia/Kolkata";
   registerPolicyRoutes(app, prisma, now, timeZone);
   registerFollowUpRoutes(app, prisma, now, timeZone);
+  registerTodayRoutes(app, prisma, now, timeZone);
+  registerSettingsRoutes(app, prisma);
   registerRenewRoute(app, prisma);
 
   app.get("/api/health", async (_req, reply) => {

@@ -193,13 +193,11 @@ describe("PolicyForm", () => {
 
 describe("PolicyForm review fixes", () => {
   it("shows the server message when the error names a field that is not on the form", async () => {
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(400, "validation_error", "Please check the highlighted fields", {
-          vehicle: "bad vehicle",
-        }),
-      );
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError(400, "validation_error", "Please check the highlighted fields", {
+        vehicle: "bad vehicle",
+      }),
+    );
     render(<PolicyForm initialClient={picked} onSubmit={onSubmit} />);
     type(/due date/i, "2026-12-01");
     save();

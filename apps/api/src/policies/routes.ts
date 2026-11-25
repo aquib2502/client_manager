@@ -19,6 +19,7 @@ import {
   pagingSchema,
   validationError,
 } from "../http";
+import { windowDays } from "../settings/window";
 import { POLICY_INCLUDE, toPolicyDto } from "./dto";
 
 type Db = PrismaClient;
@@ -119,12 +120,6 @@ async function resolveVehicle(
     return null;
   }
   return (await db.vehicle.create({ data: v, select: { id: true } })).id;
-}
-
-async function windowDays(db: Db): Promise<number> {
-  const setting = await db.setting.findUnique({ where: { key: "today_window_days" } });
-  const n = Number(setting?.value);
-  return Number.isInteger(n) && n >= 0 && n <= 365 ? n : 30;
 }
 
 const text = (v: unknown): string | undefined => {
