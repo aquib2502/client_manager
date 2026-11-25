@@ -8,20 +8,20 @@ Status: draft, 2026-11-24. Companion to `docs/superpowers/specs/2026-11-19-clien
 
 ## 1. Stack
 
-| Layer | Choice | Why |
-|---|---|---|
-| Frontend | Next.js (App Router) + React + TypeScript | User's choice; PWA-installable, mobile-first |
-| UI | Tailwind CSS + shadcn/ui (Radix) | Fast, accessible, big touch targets |
-| Forms/validation | react-hook-form + zod (schemas shared with API) | Quick entry, one source of validation truth |
-| Data fetching | TanStack Query | Caching, optimistic updates, offline-tolerant |
-| Backend | Node.js 22 + Fastify (or Express) + TypeScript | User's choice of Node; Fastify gives schema validation and speed |
-| ORM / migrations | Prisma | Typed queries, migrations in git |
-| Database | PostgreSQL 16 | Relational model, user's choice |
-| Excel | ExcelJS (read and write .xlsx) | Streams, keeps dates and formats |
-| Images | sharp | Resize phone photos to web size + thumbnails |
-| Auth | Single user, argon2 password hash, httpOnly session cookie | One person, no OAuth needed |
-| Tests | Vitest (unit), Supertest (API), Playwright (mobile viewport E2E) | |
-| Deploy | Docker Compose + Caddy (auto HTTPS) | One command on the VPS |
+| Layer            | Choice                                                           | Why                                                              |
+| ---------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Frontend         | Next.js (App Router) + React + TypeScript                        | User's choice; PWA-installable, mobile-first                     |
+| UI               | Tailwind CSS + shadcn/ui (Radix)                                 | Fast, accessible, big touch targets                              |
+| Forms/validation | react-hook-form + zod (schemas shared with API)                  | Quick entry, one source of validation truth                      |
+| Data fetching    | TanStack Query                                                   | Caching, optimistic updates, offline-tolerant                    |
+| Backend          | Node.js 22 + Fastify (or Express) + TypeScript                   | User's choice of Node; Fastify gives schema validation and speed |
+| ORM / migrations | Prisma                                                           | Typed queries, migrations in git                                 |
+| Database         | PostgreSQL 16                                                    | Relational model, user's choice                                  |
+| Excel            | ExcelJS (read and write .xlsx)                                   | Streams, keeps dates and formats                                 |
+| Images           | sharp                                                            | Resize phone photos to web size + thumbnails                     |
+| Auth             | Single user, argon2 password hash, httpOnly session cookie       | One person, no OAuth needed                                      |
+| Tests            | Vitest (unit), Supertest (API), Playwright (mobile viewport E2E) |                                                                  |
+| Deploy           | Docker Compose + Caddy (auto HTTPS)                              | One command on the VPS                                           |
 
 ## 2. Repository layout (monorepo, npm workspaces)
 
@@ -74,6 +74,7 @@ settings         key, value                              -- e.g. today_window_da
 ```
 
 Notes:
+
 - The 46 Excel columns map 1:1 into `clients`, `vehicles`, `policies` (see Section 6). Excel "Remarks" becomes `policies.notes`; the second "Status" column ("follow up") becomes `renewal_status`.
 - `profit` is **computed**, never stored: `sell_price - buy_price - SUM(deal_expenses.amount)`.
 - Renewal = new `policies` row with `renewal_of` set; old row gets `renewal_status = renewed`.
@@ -127,6 +128,7 @@ Manual status edits stick until the next follow-up is added, which then sets sta
 ## 6. Excel import / export
 
 **Import pipeline** (`apps/api/src/import/`):
+
 1. Upload `.xlsx`, read with ExcelJS, header row = row 1.
 2. Auto-map the known 46 headers (case/space-insensitive; note the sheet has two "Status" columns and a trailing space in "Remarks "). Unknown columns are shown for manual mapping or ignored with a warning.
 3. Normalise: Excel dates to real dates, mobile to digits only, numbers like `0`/blank handled, `CC/GVW` kept as text (values like `798/2120` exist).
@@ -176,17 +178,17 @@ Browser --HTTPS--> Caddy --/--> web (Next.js)
 
 ## 11. Build order (phases, each ends in something usable)
 
-| Phase | Deliverable | Done when |
-|---|---|---|
-| 0. Foundation | Repo, workspaces, TS, lint, Docker dev stack (db), Prisma schema + migrations, CI script (typecheck + tests) | `npm run dev` shows a blank app talking to the DB |
-| 1. Auth + shell | Login, session, mobile layout shell, bottom tabs, PWA manifest | You can log in on a phone |
-| 2. Clients + vehicles | CRUD, search, quick-add, call/WhatsApp links | Add and find a client in under 20 seconds |
-| 3. Policies + follow-ups | Policy CRUD, follow-up log, renewal action, status | A full renewal cycle works by hand |
-| 4. Today screen | Reminders, due soon, overdue, settings window | Home screen replaces opening Excel |
-| 5. Excel import/export | Preview, commit, report, 46-column export | The real 79-row sheet imports and re-exports cleanly |
-| 6. Vehicle deals | Deals, expenses, profit, attachments + photos | A real bike deal recorded end to end |
-| 7. Polish + hardening | Empty/error states, undo delete, performance, a11y pass | Passes the mobile E2E suite |
-| 8. Deploy + backups | VPS stack, HTTPS, nightly backups, restore tested, go live | You use it daily; Excel is retired |
+| Phase                    | Deliverable                                                                                                  | Done when                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| 0. Foundation            | Repo, workspaces, TS, lint, Docker dev stack (db), Prisma schema + migrations, CI script (typecheck + tests) | `npm run dev` shows a blank app talking to the DB    |
+| 1. Auth + shell          | Login, session, mobile layout shell, bottom tabs, PWA manifest                                               | You can log in on a phone                            |
+| 2. Clients + vehicles    | CRUD, search, quick-add, call/WhatsApp links                                                                 | Add and find a client in under 20 seconds            |
+| 3. Policies + follow-ups | Policy CRUD, follow-up log, renewal action, status                                                           | A full renewal cycle works by hand                   |
+| 4. Today screen          | Reminders, due soon, overdue, settings window                                                                | Home screen replaces opening Excel                   |
+| 5. Excel import/export   | Preview, commit, report, 46-column export                                                                    | The real 79-row sheet imports and re-exports cleanly |
+| 6. Vehicle deals         | Deals, expenses, profit, attachments + photos                                                                | A real bike deal recorded end to end                 |
+| 7. Polish + hardening    | Empty/error states, undo delete, performance, a11y pass                                                      | Passes the mobile E2E suite                          |
+| 8. Deploy + backups      | VPS stack, HTTPS, nightly backups, restore tested, go live                                                   | You use it daily; Excel is retired                   |
 
 Rough effort: phases 0-4 are the core (about half the work); 5 and 6 are the next biggest.
 

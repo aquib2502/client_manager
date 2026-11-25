@@ -108,4 +108,28 @@ describe("ClientForm", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     finish();
   });
+
+  it("stays locked after a successful save (the page is still navigating away)", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ClientForm onSubmit={onSubmit} />);
+    type(/^name/i, "Asha");
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    const button = screen.getByRole("button", { name: /sav/i }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("unlocks again when saving fails so the user can retry", async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new Error("boom"));
+    render(<ClientForm onSubmit={onSubmit} />);
+    type(/^name/i, "Asha");
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("boom")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /save/i }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
 });

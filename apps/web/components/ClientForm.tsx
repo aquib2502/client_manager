@@ -68,11 +68,11 @@ export function ClientForm({
     setSaving(true);
     try {
       await onSubmit(payload);
+      // Stay locked on success: the page is still navigating away, and another tap would save twice.
     } catch (err) {
       if (err instanceof ApiError && err.fields)
         setErrors(err.fields as Partial<Record<Field, string>>);
       else setFormError(err instanceof Error ? err.message : "Could not save. Try again.");
-    } finally {
       setSaving(false);
     }
   }

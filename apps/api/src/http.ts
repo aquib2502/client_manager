@@ -31,10 +31,13 @@ export const validationError = (reply: FastifyReply, error: ZodError) =>
 
 export const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
+/** A repeated query parameter (?q=a&q=b) arrives as an array; use the first value. */
+export const firstValue = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v);
+
 export const pagingSchema = z.object({
-  page: z.coerce.number().int().min(1).catch(1),
-  pageSize: z.coerce.number().int().min(1).max(100).catch(20),
-  q: z.string().optional(),
+  page: z.preprocess(firstValue, z.coerce.number().int().min(1).catch(1)),
+  pageSize: z.preprocess(firstValue, z.coerce.number().int().min(1).max(100).catch(20)),
+  q: z.preprocess(firstValue, z.string().optional().catch(undefined)),
 });
 
 export const MAX_QUERY_LENGTH = 100;

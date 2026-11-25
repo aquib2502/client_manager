@@ -4,6 +4,7 @@ import { clientInputSchema, mobileKey } from "@cm/shared";
 import {
   MAX_QUERY_LENGTH,
   escapeLike,
+  firstValue,
   isUuid,
   notFound,
   pagingSchema,
@@ -64,8 +65,8 @@ export function registerClientRoutes(app: FastifyInstance, db: Db): void {
   });
 
   app.get("/api/clients/duplicates", async (req) => {
-    const { mobile } = req.query as { mobile?: string };
-    const key = mobileKey(mobile ?? "");
+    const mobile = firstValue((req.query as { mobile?: unknown }).mobile);
+    const key = mobileKey(typeof mobile === "string" ? mobile : "");
     if (key.length < 7) return { items: [] };
     const ids = await idsByPhone(db, key);
     const items = await db.client.findMany({

@@ -81,6 +81,14 @@ describe("search", () => {
   });
 });
 
+describe("repeated query parameters", () => {
+  it("never answers 500 for a repeated q or page", async () => {
+    for (const url of ["/api/vehicles?q=a&q=b", "/api/vehicles?page=1&page=2"]) {
+      expect((await app.inject({ method: "GET", url, cookies })).statusCode, url).toBe(200);
+    }
+  });
+});
+
 describe("delete", () => {
   it("deletes an unused vehicle", async () => {
     const v = (await post({ regNo: "MH04KD6738" })).json();

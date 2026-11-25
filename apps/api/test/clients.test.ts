@@ -95,6 +95,20 @@ describe("list and search", () => {
   });
 });
 
+describe("repeated or odd query parameters", () => {
+  it("never answers 500 for a repeated q, page or mobile parameter", async () => {
+    await post({ name: "Asha", mobile: "9820732667" });
+    for (const url of [
+      "/api/clients?q=a&q=b",
+      "/api/clients?page=1&page=2",
+      "/api/clients?pageSize=5&pageSize=6",
+      "/api/clients/duplicates?mobile=9820732667&mobile=1",
+    ]) {
+      expect((await app.inject({ method: "GET", url, cookies })).statusCode, url).toBe(200);
+    }
+  });
+});
+
 describe("duplicates", () => {
   it("matches the same number in another format and ignores other numbers", async () => {
     await post({ name: "Old", mobile: "09820732667" });
