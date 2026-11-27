@@ -45,3 +45,4 @@ packages/shared  Code shared by both (e.g. profit calculation)
 prisma/          schema.prisma and migrations
 docs/            design spec, technical documentation, plans
 ```
+"# client_manager" 
