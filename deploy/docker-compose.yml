@@ -1,17 +1,19 @@
-# Services added to the VPS stack (~/app/stack/docker-compose.yml), kept here for reference.
-# The repo is cloned at ~/app/stack/insurance-crm. Secrets live only on the server in
-# ~/app/stack/insurance-crm/.env (app) and .env.db (database); see deploy/README.md.
+# Client Manager on the VPS, as its own Compose project ("crm"), separate from the shared
+# ~/app/stack/docker-compose.yml. Run from the repo root on the server:
+#   docker compose -f deploy/docker-compose.yml up -d --build
 #
-# Isolation: the database and API publish no ports and sit on a private network
-# (crm_internal). Only crm-web publishes a port (3010) and joins the proxy network so
-# Nginx Proxy Manager can reach it.
+# Isolation: the database and API publish no ports and live on this project's private
+# network. Only crm-web publishes a port (3010) and also joins the existing proxy network
+# (stack_nginx_proxy) so Nginx Proxy Manager can reach it.
+# Secrets: ../.env (app) and ../.env.db (database), created on the server, never in git.
+name: crm
 
 services:
   crm-db:
     image: postgres:16-alpine
     container_name: crm-db
     env_file:
-      - ./insurance-crm/.env.db
+      - ../.env.db
     volumes:
       - /home/deployer/crm-data/postgres:/var/lib/postgresql/data
     restart: unless-stopped
@@ -22,16 +24,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks:
-      - crm_internal
 
   crm-api:
     build:
-      context: ./insurance-crm
+      context: ..
       dockerfile: apps/api/Dockerfile
+    image: crm-api
     container_name: crm-api
     env_file:
-      - ./insurance-crm/.env
+      - ../.env
     environment:
       - NODE_ENV=production
       - PORT=4000
@@ -46,15 +47,14 @@ services:
     depends_on:
       crm-db:
         condition: service_healthy
-    networks:
-      - crm_internal
 
   crm-web:
     build:
-      context: ./insurance-crm
+      context: ..
       dockerfile: apps/web/Dockerfile
       args:
         API_URL: http://crm-api:4000
+    image: crm-web
     container_name: crm-web
     environment:
       - NODE_ENV=production
@@ -68,10 +68,10 @@ services:
     depends_on:
       - crm-api
     networks:
-      - crm_internal
+      - default
       - nginx_proxy
 
-# Added under the stack's top-level `networks:` key:
-#   crm_internal:
-#     name: crm_internal
-#     internal: true
+networks:
+  nginx_proxy:
+    external: true
+    name: stack_nginx_proxy

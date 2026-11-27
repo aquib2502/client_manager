@@ -1,12 +1,13 @@
 # Deployment (VPS)
 
-Live at **https://asif.insulamumbaitours.in**, running in the existing Docker Compose stack on
-the VPS (`deployer@69.62.73.169`, SSH port 2222), next to the other apps.
+Live at **https://asif.insulamumbaitours.in**, on the VPS (`deployer@69.62.73.169`, SSH port
+2222) as its own Docker Compose project (`crm`). The shared stack file
+(`~/app/stack/docker-compose.yml`) is not used or changed.
 
 | What | Where |
 |---|---|
 | Code | `~/app/stack/insurance-crm` (clone of `git@github.com:aquib2502/client_manager.git`) |
-| Services | `crm-db` (Postgres 16), `crm-api`, `crm-web`, defined in `~/app/stack/docker-compose.yml` (copy in `deploy/stack-services.yml`) |
+| Services | `crm-db` (Postgres 16), `crm-api`, `crm-web`, defined in `deploy/docker-compose.yml` |
 | Public port | `3010` (crm-web only). Nginx Proxy Manager forwards the domain here with HTTPS. |
 | Secrets | `~/app/stack/insurance-crm/.env` (app) and `.env.db` (database), server only, never in git |
 | Data | `~/crm-data/postgres`, `~/crm-data/uploads` |
@@ -16,11 +17,11 @@ the VPS (`deployer@69.62.73.169`, SSH port 2222), next to the other apps.
 
 ```sh
 cd ~/app/stack/insurance-crm && git pull
-cd ~/app/stack && docker compose build crm-api crm-web && docker compose up -d --no-deps crm-api crm-web
+docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-Always name the CRM services. A bare `docker compose up -d` would act on every app in the stack.
-Database migrations run automatically when `crm-api` starts.
+This only ever touches the three `crm-*` containers. Database migrations run automatically when
+`crm-api` starts.
 
 ## Set or reset the login password
 
@@ -33,7 +34,7 @@ It asks for the password without showing it (at least 10 characters).
 ## Logs and status
 
 ```sh
-cd ~/app/stack && docker compose ps crm-db crm-api crm-web
+cd ~/app/stack/insurance-crm && docker compose -f deploy/docker-compose.yml ps
 docker logs --tail 100 crm-api
 ```
 
