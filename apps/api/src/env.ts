@@ -4,6 +4,7 @@ const schema = z.object({
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must start with postgresql://"),
   SESSION_SECRET: z.string().min(32, "must be at least 32 characters"),
   TRUST_PROXY: z.string().optional(),
+  UPLOAD_DIR: z.string().optional(),
   APP_TIME_ZONE: z
     .string()
     .optional()

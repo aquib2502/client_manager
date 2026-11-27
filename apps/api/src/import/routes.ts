@@ -16,7 +16,7 @@ export function registerImportRoutes(app: FastifyInstance, db: PrismaClient): vo
         return fail(reply, 400, "no_file", "Choose an Excel file to upload");
       }
       buffer = await part.toBuffer();
-      if (part.file.truncated) {
+      if (part.file.truncated || buffer.length > MAX_UPLOAD_BYTES) {
         return fail(reply, 413, "too_large", "The file is larger than 10 MB");
       }
     } catch (err) {

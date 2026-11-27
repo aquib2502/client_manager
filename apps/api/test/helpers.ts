@@ -6,10 +6,16 @@ import { getPasswordHash, setPassword } from "../src/auth/users";
 export const SECRET = "h".repeat(40);
 
 /** An app plus a valid session cookie for the single user (creates the user if needed). */
-export async function authedApp(opts: { now?: () => Date } = {}) {
+export async function authedApp(opts: { now?: () => Date; uploadDir?: string } = {}) {
   if (!(await getPasswordHash(prisma))) await setPassword(prisma, "test-password-123");
   const hash = (await getPasswordHash(prisma))!;
-  const app = buildApp({ prisma, sessionSecret: SECRET, secureCookies: false, now: opts.now });
+  const app = buildApp({
+    prisma,
+    sessionSecret: SECRET,
+    secureCookies: false,
+    now: opts.now,
+    uploadDir: opts.uploadDir,
+  });
   const cookies = { cm_session: createSession(SECRET, Date.now(), passwordVersion(hash)) };
   return { app, cookies };
 }

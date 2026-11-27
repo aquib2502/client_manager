@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
@@ -9,7 +10,9 @@ import { registerFollowUpRoutes } from "./policies/followups";
 import { registerRenewRoute } from "./policies/renew";
 import { registerTodayRoutes } from "./today/routes";
 import { registerSettingsRoutes } from "./settings/routes";
-import { MAX_UPLOAD_BYTES, registerImportRoutes } from "./import/routes";
+import { registerImportRoutes } from "./import/routes";
+import { registerAttachmentRoutes } from "./attachments/routes";
+import { MAX_ATTACHMENT_BYTES } from "./attachments/store";
 import { registerExportRoutes } from "./export/routes";
 import { registerDealRoutes } from "./deals/routes";
 import { registerExpenseRoutes } from "./deals/expenses";
@@ -24,6 +27,8 @@ export interface AppDeps {
   now?: () => Date;
   /** IANA zone that defines "today" (default Asia/Kolkata). */
   timeZone?: string;
+  /** Where photos and documents are stored (default: ./uploads). */
+  uploadDir?: string;
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -43,10 +48,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerFollowUpRoutes(app, prisma, now, timeZone);
   registerTodayRoutes(app, prisma, now, timeZone);
   registerSettingsRoutes(app, prisma);
+  registerAttachmentRoutes(app, prisma, deps.uploadDir ?? resolve("uploads"), now);
   registerDealRoutes(app, prisma);
   registerExpenseRoutes(app, prisma, now, timeZone);
   registerExportRoutes(app, prisma, now, timeZone);
-  app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+  app.register(multipart, { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 } });
   app.register(async (scope) => registerImportRoutes(scope, prisma));
   registerRenewRoute(app, prisma);
 
