@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @cm/api\" \"npm run dev -w @cm/web\""
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @cm/api\" \"npm run dev -w @cm/web\"",
+    "app": "concurrently -n api,web -c blue,green \"npm run dev -w @cm/api\" \"npm run dev -w @cm/web\""
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
