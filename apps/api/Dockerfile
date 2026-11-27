@@ -17,6 +17,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 RUN npm ci --no-audit --no-fund
 
+COPY tsconfig.base.json ./
 COPY prisma prisma
 COPY packages/shared packages/shared
 COPY apps/api apps/api
