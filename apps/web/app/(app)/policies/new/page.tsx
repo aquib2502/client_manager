@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { AppHeader } from "../../../../components/AppHeader";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { PolicyForm } from "../../../../components/PolicyForm";
@@ -26,9 +25,10 @@ function NewPolicy() {
 
   if (preset === undefined) {
     return (
-      <p role="status" className="p-4 text-slate-500">
-        Loading...
-      </p>
+      <div role="status" className="page">
+        <span className="sr-only">Loading...</span>
+        <div className="skeleton mx-auto h-96 max-w-3xl" />
+      </div>
     );
   }
   return (
@@ -45,16 +45,7 @@ function NewPolicy() {
 export default function NewPolicyPage() {
   return (
     <>
-      <header className="flex items-center gap-2 bg-navy px-2 py-2 text-white">
-        <Link
-          href="/policies"
-          aria-label="Back to policies"
-          className="grid size-11 place-items-center"
-        >
-          <ArrowLeft size={22} aria-hidden />
-        </Link>
-        <h1 className="text-xl font-bold">New policy</h1>
-      </header>
+      <AppHeader title="New policy" back={{ href: "/policies", label: "Back to policies" }} />
       <Suspense>
         <NewPolicy />
       </Suspense>

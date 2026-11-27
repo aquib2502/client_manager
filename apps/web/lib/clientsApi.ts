@@ -8,6 +8,8 @@ export interface ClientDto {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Live policies of this client (list endpoint only). */
+  policyCount?: number;
 }
 
 /** What the form sends: plain strings; the API cleans and validates them. */
@@ -80,12 +82,13 @@ const jsonInit = (method: string, payload?: unknown): RequestInit =>
     : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) };
 
 export function listClients(
-  params: { q?: string; page?: number },
+  params: { q?: string; page?: number; pageSize?: number },
   fetcher?: typeof fetch,
 ): Promise<{ items: ClientDto[]; total: number }> {
   const qs = new URLSearchParams();
   if (params.q) qs.set("q", params.q);
   if (params.page && params.page > 1) qs.set("page", String(params.page));
+  if (params.pageSize) qs.set("pageSize", String(params.pageSize));
   const query = qs.toString();
   return request(`/api/clients${query ? `?${query}` : ""}`, {}, fetcher);
 }

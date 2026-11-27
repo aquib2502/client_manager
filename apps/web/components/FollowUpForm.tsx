@@ -11,17 +11,16 @@ const SHORTCUTS = [
   { label: "+1 week", days: 7 },
 ] as const;
 
-const chip = (active: boolean) =>
-  `min-h-11 rounded-full px-4 text-sm font-semibold ${
-    active ? "bg-navy text-white" : "bg-white text-slate-700 ring-1 ring-slate-300"
-  }`;
 
 export function FollowUpForm({
   onSubmit,
   today = todayIso(),
+  embedded = false,
 }: {
   onSubmit: (payload: FollowUpPayload) => Promise<void>;
   today?: string;
+  /** Inside another card (Today list): drop the card frame. */
+  embedded?: boolean;
 }) {
   const uid = useId(); // several forms can be open on one page (Today), so ids must be unique
   const noteId = `${uid}-note`;
@@ -67,10 +66,18 @@ export function FollowUpForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
-      <h3 className="font-semibold">Add follow-up</h3>
+    <form
+      onSubmit={submit}
+      noValidate
+      className={
+        embedded
+          ? "space-y-4 rounded-xl border border-line bg-surface-2 p-3"
+          : "card space-y-4 p-4 lg:p-5"
+      }
+    >
+      <h3 className="text-base font-bold text-ink">Add follow-up</h3>
       <div>
-        <label htmlFor={noteId} className="mb-1 block text-sm font-medium">
+        <label htmlFor={noteId} className="label">
           Note
         </label>
         <textarea
@@ -78,12 +85,13 @@ export function FollowUpForm({
           rows={3}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 p-3 text-base"
+          placeholder="What did they say?"
+          className="field"
         />
       </div>
 
       <div>
-        <span className="mb-1 block text-sm font-medium">What happened?</span>
+        <span className="label">What happened?</span>
         <div className="flex flex-wrap gap-2">
           {OUTCOME_ORDER.map((o) => (
             <button
@@ -91,7 +99,7 @@ export function FollowUpForm({
               type="button"
               aria-pressed={outcome === o}
               onClick={() => setOutcome(outcome === o ? "" : o)}
-              className={chip(outcome === o)}
+              className="chip"
             >
               {OUTCOME_LABELS[o]}
             </button>
@@ -100,7 +108,7 @@ export function FollowUpForm({
       </div>
 
       <div>
-        <span className="mb-1 block text-sm font-medium">Remind me</span>
+        <span className="label">Remind me</span>
         <div className="flex flex-wrap gap-2">
           {SHORTCUTS.map((s) => {
             const day = addDays(today, s.days);
@@ -110,14 +118,14 @@ export function FollowUpForm({
                 type="button"
                 aria-pressed={reminder === day}
                 onClick={() => setReminder(reminder === day ? "" : day)}
-                className={chip(reminder === day)}
+                className="chip"
               >
                 {s.label}
               </button>
             );
           })}
         </div>
-        <label htmlFor={reminderId} className="mt-2 mb-1 block text-sm font-medium">
+        <label htmlFor={reminderId} className="label mt-3">
           Reminder date
         </label>
         <input
@@ -126,20 +134,20 @@ export function FollowUpForm({
           value={reminder}
           onChange={(e) => setReminder(e.target.value)}
           aria-invalid={reminderError ? true : undefined}
-          className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base"
+          className="field sm:max-w-xs"
         />
-        {reminderError && <p className="mt-1 text-sm text-rose-600">{reminderError}</p>}
+        {reminderError && <p className="field-error">{reminderError}</p>}
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+        <p role="alert" className="alert-error">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={saving || !hasContent}
-        className="h-12 w-full rounded-xl bg-navy text-base font-semibold text-white disabled:opacity-50"
+        className="btn btn-primary btn-lg w-full"
       >
         {saving ? "Saving..." : "Save"}
       </button>

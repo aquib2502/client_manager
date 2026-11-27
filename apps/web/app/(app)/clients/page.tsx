@@ -1,99 +1,204 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppHeader } from "../../../components/AppHeader";
+import { BarChart, Gauge, Sparkline } from "../../../components/Charts";
 import { ClientCard } from "../../../components/ClientCard";
-import { Fab } from "../../../components/Fab";
+import { Fab, HeaderAdd } from "../../../components/Fab";
+import { Users } from "../../../components/icons";
 import { SearchBox } from "../../../components/SearchBox";
+import { Pagination, Table, TableSkeleton } from "../../../components/Table";
 import { listClients, type ClientDto } from "../../../lib/clientsApi";
+import { monthLabel } from "../../../lib/format";
+import { getStats, type Stats } from "../../../lib/statsApi";
+
+const HEADERS = [
+  { key: "client", label: "Client" },
+  { key: "email", label: "Email" },
+  { key: "policies", label: "Policies" },
+  { key: "added", label: "Added" },
+  { key: "actions", label: "Contact", align: "right" as const },
+];
+
+function Tile({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
+  return (
+    <section aria-label={title} className={`card flex flex-col p-4 sm:p-5 ${className}`}>
+      <h2 className="text-sm font-bold text-muted">{title}</h2>
+      <div className="mt-2 flex-1">{children}</div>
+    </section>
+  );
+}
+
+function ClientStats({ stats }: { stats: Stats | null }) {
+  if (!stats) {
+    return (
+      <div aria-hidden className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="skeleton h-40" />
+        ))}
+      </div>
+    );
+  }
+  const { clients } = stats;
+  const months = clients.newByMonth;
+  const thisMonth = months[months.length - 1]?.count ?? 0;
+  const share = (n: number) => (clients.total > 0 ? n / clients.total : 0);
+  return (
+    <div className="enter grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Tile title="Total clients">
+        <p className="text-4xl font-black text-ink tabular-nums">{clients.total}</p>
+        <p className="text-sm text-muted">
+          <span className={`font-bold ${thisMonth > 0 ? "text-ok" : "text-subtle"}`}>+{thisMonth}</span> this
+          month
+        </p>
+        <div className="mt-3">
+          <Sparkline values={months.map((m) => m.count)} />
+        </div>
+      </Tile>
+      <Tile title="Reachable by phone">
+        <div className="flex items-center gap-4">
+          <Gauge value={share(clients.withMobile)} label="have mobile" color="var(--c-chart-green)" size={104} />
+          <p className="text-sm text-muted">
+            <b className="block text-2xl font-black text-ink tabular-nums">{clients.withMobile}</b>
+            clients you can call or WhatsApp
+          </p>
+        </div>
+      </Tile>
+      <Tile title="With an open renewal">
+        <div className="flex items-center gap-4">
+          <Gauge value={share(clients.withOpenPolicies)} label="active" size={104} />
+          <p className="text-sm text-muted">
+            <b className="block text-2xl font-black text-ink tabular-nums">{clients.withOpenPolicies}</b>
+            clients with a policy to follow up or promised
+          </p>
+        </div>
+      </Tile>
+      <Tile title="New clients by month">
+        <BarChart
+          height={150}
+          highlight={months.length - 1}
+          data={months.map((m) => ({
+            label: monthLabel(m.month),
+            note: monthLabel(m.month, true),
+            value: m.count,
+          }))}
+          format={(v) => `${v} new`}
+        />
+      </Tile>
+    </div>
+  );
+}
 
 export default function ClientsPage() {
   const [q, setQ] = useState("");
-  const [items, setItems] = useState<ClientDto[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [pageSize, setPageSize] = useState(20);
+  const [items, setItems] = useState<ClientDto[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [stats, setStats] = useState<Stats | null>(null);
   const latest = useRef(0);
+  const table = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async (term: string, pageNo: number) => {
+  const load = useCallback(async () => {
     const ticket = ++latest.current; // ignore answers that arrive after a newer search
-    setStatus("loading");
+    setLoading(true);
     try {
-      const res = await listClients({ q: term, page: pageNo });
+      const res = await listClients({ q, page, pageSize });
       if (ticket !== latest.current) return;
-      setItems((prev) => (pageNo === 1 ? res.items : [...prev, ...res.items]));
+      setItems(res.items);
       setTotal(res.total);
-      setPage(pageNo);
-      setStatus("ready");
+      setError("");
     } catch (e) {
       if (ticket !== latest.current) return;
       setError((e as Error).message);
-      setStatus("error");
+    } finally {
+      if (ticket === latest.current) setLoading(false);
     }
-  }, []);
+  }, [q, page, pageSize]);
 
   useEffect(() => {
-    void load(q, 1);
-  }, [q, load]);
+    void load();
+  }, [load]);
+  useEffect(() => {
+    getStats()
+      .then(setStats)
+      .catch(() => setStats(null));
+  }, []);
 
-  const onSearch = useCallback((value: string) => setQ(value), []);
+  const onSearch = useCallback((value: string) => {
+    setQ(value);
+    setPage(1);
+  }, []);
+  const goTo = (p: number) => {
+    setPage(p);
+    table.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 
   return (
     <>
-      <header className="bg-navy px-4 pt-4 pb-4 text-white">
-        <h1 className="mb-3 text-xl font-bold">Clients</h1>
-        <SearchBox onChange={onSearch} />
-      </header>
+      <AppHeader
+        title="Clients"
+        subtitle={items ? `${total} ${total === 1 ? "client" : "clients"}${q ? " match" : ""}` : undefined}
+        actions={<HeaderAdd href="/clients/new" label="Add client" />}
+      >
+        <div className="md:max-w-96">
+          <SearchBox onChange={onSearch} />
+        </div>
+      </AppHeader>
 
-      <div className="p-4">
-        {status === "error" && (
-          <div role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-            {error}{" "}
-            <button
-              type="button"
-              onClick={() => load(q, 1)}
-              className="min-h-11 font-semibold underline"
+      <div className="page space-y-6">
+        <ClientStats stats={stats} />
+
+        <div ref={table} className="scroll-mt-40">
+          {error && (
+            <div role="alert" className="alert-error mb-3">
+              {error}{" "}
+              <button type="button" onClick={() => load()} className="min-h-11 font-bold underline">
+                Retry
+              </button>
+            </div>
+          )}
+
+          {!items && !error && <TableSkeleton />}
+
+          {items && items.length === 0 && (
+            <div className="enter card flex flex-col items-center px-6 py-14 text-center">
+              <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-ink">
+                <Users size={30} aria-hidden />
+              </span>
+              <p className="font-bold text-ink">{q ? `No results for "${q}"` : "No clients yet."}</p>
+              {!q && <p className="mt-1 text-sm text-muted">Add your first one with the + button.</p>}
+            </div>
+          )}
+
+          {items && items.length > 0 && (
+            <Table
+              label="Clients"
+              layout="t-clients"
+              headers={HEADERS}
+              busy={loading}
+              footer={
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  total={total}
+                  noun="clients"
+                  onPage={goTo}
+                  onPageSize={(n) => {
+                    setPageSize(n);
+                    setPage(1);
+                  }}
+                />
+              }
             >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {status === "loading" && items.length === 0 && (
-          <div role="status" className="space-y-2" aria-label="Loading clients">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-white" />
-            ))}
-          </div>
-        )}
-
-        {status === "ready" && items.length === 0 && (
-          <p className="py-10 text-center text-slate-500">
-            {q ? `No results for "${q}"` : "No clients yet. Tap + to add your first."}
-          </p>
-        )}
-
-        {items.length > 0 && (
-          <ul className="space-y-2">
-            {items.map((c) => (
-              <ClientCard key={c.id} client={c} />
-            ))}
-          </ul>
-        )}
-
-        {items.length > 0 && items.length < total && (
-          <button
-            type="button"
-            disabled={status === "loading"}
-            onClick={() => load(q, page + 1)}
-            className="mt-3 min-h-12 w-full rounded-xl bg-white text-sm font-semibold text-navy disabled:opacity-60"
-          >
-            {status === "loading" ? "Loading..." : `Load more (${total - items.length} left)`}
-          </button>
-        )}
-        <p className="mt-3 text-center text-xs text-slate-400">
-          {total > 0 && `${Math.min(items.length, total)} of ${total}`}
-        </p>
+              {items.map((c) => (
+                <ClientCard key={c.id} client={c} />
+              ))}
+            </Table>
+          )}
+        </div>
       </div>
 
       <Fab href="/clients/new" label="Add client" />

@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { AppHeader } from "../../../../../components/AppHeader";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PolicyForm } from "../../../../../components/PolicyForm";
@@ -21,25 +20,19 @@ export default function EditPolicyPage() {
 
   return (
     <>
-      <header className="flex items-center gap-2 bg-navy px-2 py-2 text-white">
-        <Link
-          href={`/policies/${id}`}
-          aria-label="Back to policy"
-          className="grid size-11 place-items-center"
-        >
-          <ArrowLeft size={22} aria-hidden />
-        </Link>
-        <h1 className="text-xl font-bold">Edit policy</h1>
-      </header>
+      <AppHeader title="Edit policy" back={{ href: `/policies/${id}`, label: "Back to policy" }} />
       {error && (
-        <p role="alert" className="m-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
+        <div className="page">
+          <p role="alert" className="alert-error">
+            {error}
+          </p>
+        </div>
       )}
       {!policy && !error && (
-        <p role="status" className="p-4 text-slate-500">
-          Loading...
-        </p>
+        <div role="status" className="page">
+          <span className="sr-only">Loading...</span>
+          <div className="skeleton mx-auto h-96 max-w-3xl" />
+        </div>
       )}
       {policy && (
         <PolicyForm

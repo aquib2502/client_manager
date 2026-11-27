@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckCircle2, FileSpreadsheet, Upload } from "./icons";
 import { useRef, useState } from "react";
 import { commitImport, previewImport, type ImportReport } from "../lib/importApi";
 
@@ -15,16 +16,16 @@ function RowList({
 }) {
   if (rows.length === 0) return null;
   return (
-    <details className="rounded-xl bg-slate-50 p-3 text-sm">
-      <summary className="min-h-11 cursor-pointer font-semibold">{title}</summary>
-      <ul className="mt-2 space-y-1">
+    <details className="rounded-xl border border-line bg-surface-2 px-3 text-sm">
+      <summary className="min-h-11 cursor-pointer font-bold">{title}</summary>
+      <ul className="space-y-1 pb-3">
         {rows.slice(0, SHOW).map((r, i) => (
-          <li key={`${r.rowNumber}-${i}`} className="break-words text-slate-700">
+          <li key={`${r.rowNumber}-${i}`} className="break-words text-muted">
             Row {r.rowNumber}: {r.message}
           </li>
         ))}
       </ul>
-      {rows.length > SHOW && <p className="mt-2 text-slate-500">and {rows.length - SHOW} more</p>}
+      {rows.length > SHOW && <p className="mt-2 pb-3 text-subtle">and {rows.length - SHOW} more</p>}
     </details>
   );
 }
@@ -66,16 +67,23 @@ export function ImportCard() {
   return (
     <section
       aria-label="Import from Excel"
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm"
+      className="card space-y-3 p-4 sm:p-5"
     >
-      <h2 className="font-semibold">Import from Excel</h2>
+      <span className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+        <Upload size={22} aria-hidden />
+      </span>
+      <div>
+        <h2 className="text-base font-bold text-ink">Import from Excel</h2>
+        <p className="text-sm text-muted">Check the file first, then import. Nothing changes until you do.</p>
+      </div>
 
       {stage !== "done" && (
         <>
           <label
             htmlFor="import-file"
-            className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-dashed border-slate-400 px-3 text-center text-sm font-semibold text-navy"
+            className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line-strong bg-surface-2 px-3 text-center text-sm font-bold text-accent-ink transition-colors hover:border-accent"
           >
+            <FileSpreadsheet size={22} aria-hidden />
             {file ? "Choose another Excel file" : "Choose Excel file"}
           </label>
           <input
@@ -86,12 +94,12 @@ export function ImportCard() {
             disabled={working}
             onChange={(e) => choose(e.target.files?.[0] ?? null)}
           />
-          {file && <p className="text-sm break-words text-slate-600">{file.name}</p>}
+          {file && <p className="font-mono text-sm break-words text-muted">{file.name}</p>}
           <button
             type="button"
             disabled={!file || working}
             onClick={() => run("check")}
-            className="h-12 w-full rounded-xl bg-navy text-base font-semibold text-white disabled:opacity-50"
+            className="btn btn-primary btn-lg w-full"
           >
             {stage === "checking" ? "Checking..." : "Check file"}
           </button>
@@ -99,7 +107,7 @@ export function ImportCard() {
       )}
 
       {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+        <p role="alert" className="alert-error">
           {error}
         </p>
       )}
@@ -107,10 +115,10 @@ export function ImportCard() {
       {report && stage !== "done" && (
         <div className="space-y-3">
           {report.totalRows === 0 && report.skipped.length === 0 ? (
-            <p className="text-sm text-slate-600">No rows to import in this file.</p>
+            <p className="text-sm text-muted">No rows to import in this file.</p>
           ) : (
-            <ul className="space-y-1 text-sm">
-              <li className="font-semibold">Add {report.created.policies} policies</li>
+            <ul className="space-y-1 rounded-xl border border-line p-3 text-sm text-muted">
+              <li className="font-bold text-ink">Add {report.created.policies} policies</li>
               <li>Add {report.created.clients} new clients</li>
               <li>Add {report.created.vehicles} new vehicles</li>
               <li>{report.updated.policies} policies updated</li>
@@ -119,7 +127,7 @@ export function ImportCard() {
           )}
           {report.skipped.length > 0 && (
             <>
-              <p className="text-sm font-semibold text-amber-700">
+              <p className="text-sm font-bold text-warn">
                 {report.skipped.length} rows will be skipped
               </p>
               <RowList title="See skipped rows" rows={report.skipped} />
@@ -127,12 +135,12 @@ export function ImportCard() {
           )}
           <RowList title={`Warnings (${report.warnings.length})`} rows={report.warnings} />
           {report.notes.map((n) => (
-            <p key={n} className="text-sm text-slate-600">
+            <p key={n} className="text-sm text-muted">
               {n}
             </p>
           ))}
           {report.ignoredColumns.length > 0 && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-subtle">
               Ignored columns: {report.ignoredColumns.join(", ")}
             </p>
           )}
@@ -141,7 +149,7 @@ export function ImportCard() {
               type="button"
               disabled={working || report.created.policies + report.updated.policies === 0}
               onClick={() => run("import")}
-              className="h-12 w-full rounded-xl bg-teal text-base font-semibold text-white disabled:opacity-50"
+              className="btn btn-accent btn-lg w-full"
             >
               {stage === "importing" ? "Importing..." : "Import now"}
             </button>
@@ -151,8 +159,10 @@ export function ImportCard() {
 
       {stage === "done" && report && (
         <div className="space-y-2" role="status">
-          <p className="font-semibold text-green-700">Import finished</p>
-          <p className="text-sm">
+          <p className="inline-flex items-center gap-1.5 font-bold text-ok">
+            <CheckCircle2 size={18} aria-hidden /> Import finished
+          </p>
+          <p className="text-sm text-muted">
             Added {report.created.policies} policies and {report.created.clients} clients; updated{" "}
             {report.updated.policies}; unchanged {report.unchanged}; skipped {report.skipped.length}
             .
@@ -160,7 +170,7 @@ export function ImportCard() {
           <button
             type="button"
             onClick={() => choose(null)}
-            className="min-h-11 text-sm font-semibold text-navy underline"
+            className="min-h-11 text-sm font-bold text-accent-ink underline"
           >
             Import another file
           </button>

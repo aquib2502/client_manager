@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "./icons";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { clientInputSchema, mobileKey } from "@cm/shared";
@@ -10,8 +10,7 @@ type Field = keyof ClientPayload;
 const OPTIONAL: Field[] = ["mobile", "altMobile", "email", "address", "notes"];
 const MORE: Field[] = ["altMobile", "email", "address", "notes"];
 
-const inputClass =
-  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900";
+const inputClass = "field";
 
 export function ClientForm({
   initial,
@@ -83,7 +82,7 @@ export function ClientForm({
     props: React.InputHTMLAttributes<HTMLInputElement> = {},
   ) => (
     <div>
-      <label htmlFor={`f-${field}`} className="mb-1 block text-sm font-medium">
+      <label htmlFor={`f-${field}`} className="label">
         {label}
       </label>
       <input
@@ -94,22 +93,25 @@ export function ClientForm({
         className={inputClass}
         {...props}
       />
-      {errors[field] && <p className="mt-1 text-sm text-rose-600">{errors[field]}</p>}
+      {errors[field] && <p className="field-error">{errors[field]}</p>}
     </div>
   );
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 p-4">
-      {row("name", "Name", { autoFocus: !initial, autoComplete: "off" })}
-      {row("mobile", "Mobile", { inputMode: "tel", autoComplete: "off", onBlur: checkDuplicates })}
+    <form onSubmit={submit} noValidate className="page enter">
+      <div className="card mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {row("name", "Name", { autoFocus: !initial, autoComplete: "off" })}
+        {row("mobile", "Mobile", { inputMode: "tel", autoComplete: "off", onBlur: checkDuplicates })}
+      </div>
 
       {duplicates.length > 0 && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">
           Possible duplicate:{" "}
           {duplicates.map((d, i) => (
             <span key={d.id}>
               {i > 0 && ", "}
-              <Link href={`/clients/${d.id}`} className="font-semibold underline">
+              <Link href={`/clients/${d.id}`} className="font-bold underline">
                 {d.name}
               </Link>
             </span>
@@ -122,18 +124,23 @@ export function ClientForm({
         type="button"
         onClick={() => setShowMore((s) => !s)}
         aria-expanded={showMore}
-        className="flex min-h-11 items-center gap-1 text-sm font-semibold text-navy"
+        className="flex min-h-11 w-full items-center justify-between gap-1 border-t border-line pt-3 text-sm font-bold text-accent-ink"
       >
-        More details <ChevronDown size={18} aria-hidden className={showMore ? "rotate-180" : ""} />
+        More details{" "}
+        <ChevronDown
+          size={18}
+          aria-hidden
+          className={`transition-transform ${showMore ? "rotate-180" : ""}`}
+        />
       </button>
 
       {showMore && (
-        <div className="space-y-4">
+        <div className="enter grid grid-cols-1 gap-5 sm:grid-cols-2">
           {row("altMobile", "Alt mobile", { inputMode: "tel", autoComplete: "off" })}
           {row("email", "Email", { type: "email", inputMode: "email", autoComplete: "off" })}
           {row("address", "Address")}
-          <div>
-            <label htmlFor="f-notes" className="mb-1 block text-sm font-medium">
+          <div className="sm:col-span-2">
+            <label htmlFor="f-notes" className="label">
               Notes
             </label>
             <textarea
@@ -141,15 +148,15 @@ export function ClientForm({
               rows={3}
               value={values.notes}
               onChange={(e) => set("notes")(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base text-slate-900"
+              className="field"
             />
-            {errors.notes && <p className="mt-1 text-sm text-rose-600">{errors.notes}</p>}
+            {errors.notes && <p className="field-error">{errors.notes}</p>}
           </div>
         </div>
       )}
 
       {formError && (
-        <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+        <p role="alert" className="alert-error">
           {formError}
         </p>
       )}
@@ -157,10 +164,11 @@ export function ClientForm({
       <button
         type="submit"
         disabled={saving}
-        className="h-12 w-full rounded-xl bg-navy text-base font-semibold text-white disabled:opacity-60"
+        className="btn btn-primary btn-lg w-full sm:w-auto sm:min-w-40"
       >
         {saving ? "Saving..." : "Save"}
       </button>
+      </div>
     </form>
   );
 }

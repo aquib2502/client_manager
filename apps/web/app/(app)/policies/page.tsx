@@ -1,133 +1,152 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Fab } from "../../../components/Fab";
+import { AppHeader } from "../../../components/AppHeader";
+import { Fab, HeaderAdd } from "../../../components/Fab";
+import { FileText } from "../../../components/icons";
 import { PolicyCard } from "../../../components/PolicyCard";
+import {
+  activeFilters,
+  filterParams,
+  NO_FILTERS,
+  PolicyFilters,
+  type PolicyFilterValue,
+} from "../../../components/PolicyFilters";
 import { SearchBox } from "../../../components/SearchBox";
+import { Pagination, Table, TableSkeleton } from "../../../components/Table";
 import { listPolicies, type PolicyDto } from "../../../lib/policiesApi";
 
-const FILTERS = [
-  { key: "all", label: "All", params: {} },
-  { key: "overdue", label: "Overdue", params: { due: "overdue" } },
-  { key: "soon", label: "Due soon", params: { due: "soon" } },
-  { key: "follow_up", label: "Follow up", params: { status: "follow_up" } },
-  { key: "promised", label: "Promised", params: { status: "promised" } },
-  { key: "renewed", label: "Renewed", params: { status: "renewed" } },
-  { key: "lost", label: "Lost", params: { status: "lost" } },
-] as const;
+const HEADERS = [
+  { key: "client", label: "Client and vehicle" },
+  { key: "insurer", label: "Insurer" },
+  { key: "due", label: "Due" },
+  { key: "premium", label: "Premium", align: "right" as const },
+  { key: "status", label: "Status" },
+  { key: "actions", label: "Contact", align: "right" as const },
+];
 
 export default function PoliciesPage() {
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
-  const [items, setItems] = useState<PolicyDto[]>([]);
-  const [total, setTotal] = useState(0);
+  const [filters, setFilters] = useState<PolicyFilterValue>(NO_FILTERS);
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [pageSize, setPageSize] = useState(20);
+  const [items, setItems] = useState<PolicyDto[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const latest = useRef(0);
+  const top = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async (term: string, key: string, pageNo: number) => {
+  const load = useCallback(async () => {
     const ticket = ++latest.current; // ignore answers that arrive after a newer request
-    setStatus("loading");
+    setLoading(true);
     try {
-      const params = FILTERS.find((f) => f.key === key)?.params ?? {};
-      const res = await listPolicies({ q: term, page: pageNo, ...params });
+      const res = await listPolicies({ q, page, pageSize, ...filterParams(filters) });
       if (ticket !== latest.current) return;
-      setItems((prev) => (pageNo === 1 ? res.items : [...prev, ...res.items]));
+      setItems(res.items);
       setTotal(res.total);
-      setPage(pageNo);
-      setStatus("ready");
+      setError("");
     } catch (e) {
       if (ticket !== latest.current) return;
       setError((e as Error).message);
-      setStatus("error");
+    } finally {
+      if (ticket === latest.current) setLoading(false);
     }
-  }, []);
+  }, [q, page, pageSize, filters]);
 
   useEffect(() => {
-    void load(q, filter, 1);
-  }, [q, filter, load]);
+    void load();
+  }, [load]);
 
-  const onSearch = useCallback((value: string) => setQ(value), []);
+  const onSearch = useCallback((value: string) => {
+    setQ(value);
+    setPage(1);
+  }, []);
+  const goTo = (p: number) => {
+    setPage(p);
+    top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  const filtered = Boolean(q) || activeFilters(filters).length > 0;
 
   return (
     <>
-      <header className="bg-navy px-4 pt-4 pb-3 text-white">
-        <h1 className="mb-3 text-xl font-bold">Policies</h1>
-        <SearchBox onChange={onSearch} placeholder="Search name, vehicle or policy no" />
-        <div
-          className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          role="tablist"
-          aria-label="Filter"
-        >
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              role="tab"
-              aria-selected={filter === f.key}
-              onClick={() => setFilter(f.key)}
-              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${
-                filter === f.key ? "bg-teal text-white" : "bg-white/15 text-white"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+      <AppHeader
+        title="Policies"
+        subtitle={
+          items
+            ? `${total} ${total === 1 ? "policy" : "policies"}${filtered ? " match" : ""}`
+            : undefined
+        }
+        actions={<HeaderAdd href="/policies/new" label="Add policy" />}
+      >
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="md:w-96 md:shrink-0">
+            <SearchBox onChange={onSearch} placeholder="Search name, vehicle or policy no" />
+          </div>
+          <PolicyFilters
+            value={filters}
+            search={q}
+            onChange={(f) => {
+              setFilters(f);
+              setPage(1);
+            }}
+          />
         </div>
-      </header>
+      </AppHeader>
 
-      <div className="p-4">
-        {status === "error" && (
-          <div role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+      <div ref={top} className="page scroll-mt-40">
+        {error && (
+          <div role="alert" className="alert-error mb-3">
             {error}{" "}
-            <button
-              type="button"
-              onClick={() => load(q, filter, 1)}
-              className="min-h-11 font-semibold underline"
-            >
+            <button type="button" onClick={() => load()} className="min-h-11 font-bold underline">
               Retry
             </button>
           </div>
         )}
 
-        {status === "loading" && items.length === 0 && (
-          <div role="status" className="space-y-2" aria-label="Loading policies">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />
-            ))}
+        {!items && !error && <TableSkeleton />}
+
+        {items && items.length === 0 && (
+          <div className="enter card flex flex-col items-center px-6 py-14 text-center">
+            <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-ink">
+              <FileText size={30} aria-hidden />
+            </span>
+            <p className="font-bold text-ink">
+              {filtered ? "No policies match." : "No policies yet."}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {filtered
+                ? "Try fewer filters or a different search."
+                : "Add your first one with the + button."}
+            </p>
           </div>
         )}
 
-        {status === "ready" && items.length === 0 && (
-          <p className="py-10 text-center text-slate-500">
-            {q || filter !== "all"
-              ? "No policies match."
-              : "No policies yet. Tap + to add your first."}
-          </p>
-        )}
-
-        {items.length > 0 && (
-          <ul className="space-y-2">
+        {items && items.length > 0 && (
+          <Table
+            label="Policies"
+            layout="t-policies"
+            headers={HEADERS}
+            busy={loading}
+            footer={
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                noun="policies"
+                onPage={goTo}
+                onPageSize={(n) => {
+                  setPageSize(n);
+                  setPage(1);
+                }}
+              />
+            }
+          >
             {items.map((p) => (
               <PolicyCard key={p.id} policy={p} />
             ))}
-          </ul>
+          </Table>
         )}
-
-        {items.length > 0 && items.length < total && (
-          <button
-            type="button"
-            disabled={status === "loading"}
-            onClick={() => load(q, filter, page + 1)}
-            className="mt-3 min-h-12 w-full rounded-xl bg-white text-sm font-semibold text-navy disabled:opacity-60"
-          >
-            {status === "loading" ? "Loading..." : `Load more (${total - items.length} left)`}
-          </button>
-        )}
-        <p className="mt-3 text-center text-xs text-slate-400">
-          {total > 0 && `${items.length} of ${total}`}
-        </p>
       </div>
 
       <Fab href="/policies/new" label="Add policy" />

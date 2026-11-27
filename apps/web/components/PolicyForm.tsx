@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "./icons";
 import { useState, type FormEvent } from "react";
 import { clientInputSchema, policyInputSchema } from "@cm/shared";
 import { ApiError, createClient } from "../lib/clientsApi";
@@ -56,8 +56,7 @@ const SCALAR_KEYS = [...ESSENTIAL, ...MORE]
   .filter((k) => k !== "regNo" && k !== "makeModel");
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
 
-const inputClass =
-  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900";
+const inputClass = "field";
 
 function startValues(initial?: PolicyDto): Record<string, string> {
   const out: Record<string, string> = {
@@ -201,8 +200,8 @@ export function PolicyForm({
       "aria-invalid": error ? (true as const) : undefined,
     };
     return (
-      <div key={f.key}>
-        <label htmlFor={id} className="mb-1 block text-sm font-medium">
+      <div key={f.key} className={f.kind === "textarea" ? "sm:col-span-2 lg:col-span-3" : undefined}>
+        <label htmlFor={id} className="label">
           {f.label}
         </label>
         {f.kind === "textarea" ? (
@@ -210,7 +209,7 @@ export function PolicyForm({
             {...common}
             rows={3}
             onChange={(e) => set(f.key, e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base text-slate-900"
+            className="field"
           />
         ) : f.kind === "policyType" ? (
           <select {...common} onChange={(e) => set(f.key, e.target.value)} className={inputClass}>
@@ -228,38 +227,47 @@ export function PolicyForm({
             className={inputClass}
           />
         )}
-        {error && <p className="mt-1 text-sm text-rose-600">{error}</p>}
+        {error && <p className="field-error">{error}</p>}
       </div>
     );
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 p-4">
+    <form onSubmit={submit} noValidate className="page enter">
+      <div className="card mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
       <ClientPicker value={client} onChange={setClient} error={errors.clientId} />
-      {ESSENTIAL.map(row)}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">{ESSENTIAL.map(row)}</div>
 
       <button
         type="button"
         onClick={() => setShowMore((s) => !s)}
         aria-expanded={showMore}
-        className="flex min-h-11 items-center gap-1 text-sm font-semibold text-navy"
+        className="flex min-h-11 w-full items-center justify-between gap-1 border-t border-line pt-3 text-sm font-bold text-accent-ink"
       >
-        More details <ChevronDown size={18} aria-hidden className={showMore ? "rotate-180" : ""} />
+        More details{" "}
+        <ChevronDown
+          size={18}
+          aria-hidden
+          className={`transition-transform ${showMore ? "rotate-180" : ""}`}
+        />
       </button>
-      {showMore && <div className="space-y-4">{MORE.map(row)}</div>}
+      {showMore && (
+        <div className="enter grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{MORE.map(row)}</div>
+      )}
 
       {formError && (
-        <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+        <p role="alert" className="alert-error">
           {formError}
         </p>
       )}
       <button
         type="submit"
         disabled={saving}
-        className="h-12 w-full rounded-xl bg-navy text-base font-semibold text-white disabled:opacity-60"
+        className="btn btn-primary btn-lg w-full sm:w-auto sm:min-w-40"
       >
         {saving ? "Saving..." : "Save"}
       </button>
+      </div>
     </form>
   );
 }

@@ -1,24 +1,18 @@
 "use client";
 
-import { MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { telUrl, todayIso, whatsappUrl } from "@cm/shared";
-import { vehicleLabel } from "../lib/vehicle";
 import { dueLabel, formatDay } from "../lib/dueLabel";
 import { addFollowUp, type FollowUpPayload } from "../lib/policiesApi";
 import type { TodayItem } from "../lib/todayApi";
+import { vehicleLabel } from "../lib/vehicle";
 import { FollowUpForm } from "./FollowUpForm";
+import { BellRing, MessageCircle, NotebookPen, Phone } from "./icons";
+import { DUE_TONE } from "./PolicyCard";
+import { rowAction } from "./Table";
 
-const action =
-  "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold";
-const TONE = {
-  overdue: "text-rose-600",
-  soon: "text-amber-700",
-  later: "text-slate-600",
-  none: "text-slate-400",
-} as const;
-
+/** One policy to follow up, as a row of the work queue; the form opens inside the row. */
 export function TodayRow({
   item,
   today,
@@ -34,7 +28,6 @@ export function TodayRow({
   const tel = reachable ? telUrl(client.mobile!) : null;
   const wa = reachable ? whatsappUrl(client.mobile!) : null;
   const due = dueLabel(item.dueDate, today ?? todayIso());
-  const vehicleText = vehicleLabel(vehicle);
 
   async function save(payload: FollowUpPayload) {
     await addFollowUp(item.id, payload);
@@ -43,52 +36,61 @@ export function TodayRow({
   }
 
   return (
-    <li className="rounded-2xl bg-white p-3 shadow-sm">
-      <Link href={`/policies/${item.id}`} className="block min-h-11">
-        <span className="block break-words text-base font-semibold text-slate-900">
+    <div role="row" className={`t-row group ${logging ? "bg-surface-2" : ""}`}>
+      <div role="cell" style={{ gridArea: "client" }}>
+        <Link
+          href={`/policies/${item.id}`}
+          className="block break-words font-bold text-ink hover:text-primary hover:underline"
+        >
           {client.name}
-          {client.deleted && <span className="font-normal text-slate-500"> (deleted client)</span>}
-        </span>
-        <span className="block break-words text-sm text-slate-600">{vehicleText}</span>
-        <span className={`block text-sm font-semibold ${TONE[due.tone]}`}>{due.text}</span>
-        {lastFollowUp?.note && (
-          <span className="mt-1 block break-words text-sm text-slate-500 italic">
-            {formatDay(lastFollowUp.date)}: {lastFollowUp.note}
+          {client.deleted && <span className="font-normal text-subtle"> (deleted client)</span>}
+        </Link>
+        <span className="block truncate text-sm text-muted">{vehicleLabel(vehicle)}</span>
+      </div>
+      <div role="cell" style={{ gridArea: "due" }} className="justify-self-end @3xl:justify-self-start">
+        <span className={`text-sm font-bold ${DUE_TONE[due.tone]}`}>{due.text}</span>
+      </div>
+      <div role="cell" style={{ gridArea: "note" }} className="text-sm">
+        {lastFollowUp?.note ? (
+          <span className="line-clamp-2 break-words text-muted">
+            <span className="font-bold text-ink">{formatDay(lastFollowUp.date)}:</span>{" "}
+            {lastFollowUp.note}
           </span>
+        ) : (
+          <span className="hidden text-subtle @3xl:inline">No notes yet</span>
         )}
         {lastFollowUp?.nextReminderDate && (
-          <span className="block text-xs font-medium text-slate-500">
-            Reminder: {formatDay(lastFollowUp.nextReminderDate)}
+          <span className="mt-0.5 flex items-center gap-1 text-xs font-bold text-info">
+            <BellRing size={13} aria-hidden />
+            <span>Reminder: {formatDay(lastFollowUp.nextReminderDate)}</span>
           </span>
         )}
-      </Link>
-
-      <div className="mt-2 flex flex-wrap gap-2">
+      </div>
+      <div role="cell" style={{ gridArea: "actions" }} className="flex items-center justify-end gap-1.5">
         {tel && (
-          <a href={tel} className={`${action} flex-1 bg-green-600 text-white`}>
-            <Phone size={18} aria-hidden /> Call
+          <a href={tel} aria-label="Call" title="Call" className={`${rowAction} bg-primary text-on-primary`}>
+            <Phone size={18} aria-hidden />
           </a>
         )}
         {wa && (
-          <a href={wa} className={`${action} flex-1 bg-teal text-white`}>
-            <MessageCircle size={18} aria-hidden /> WhatsApp
+          <a href={wa} aria-label="WhatsApp" title="WhatsApp" className={`${rowAction} bg-whatsapp text-white`}>
+            <MessageCircle size={19} aria-hidden />
           </a>
         )}
         <button
           type="button"
           aria-expanded={logging}
           onClick={() => setLogging((v) => !v)}
-          className={`${action} flex-1 border border-slate-300 bg-white text-navy`}
+          className={`btn min-h-11 border px-3 text-sm ${logging ? "border-primary bg-primary text-on-primary" : "border-line-strong bg-surface text-ink hover:bg-surface-2"}`}
         >
-          Log follow-up
+          <NotebookPen size={17} aria-hidden /> Log follow-up
         </button>
       </div>
-
       {logging && (
-        <div className="mt-3">
-          <FollowUpForm onSubmit={save} today={today} />
+        <div role="cell" style={{ gridArea: "form" }} className="enter pt-3">
+          <FollowUpForm onSubmit={save} today={today} embedded />
         </div>
       )}
-    </li>
+    </div>
   );
 }

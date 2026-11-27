@@ -1,5 +1,5 @@
 export const TABS = [
-  { href: "/today", label: "Today" },
+  { href: "/today", label: "Dashboard" },
   { href: "/clients", label: "Clients" },
   { href: "/policies", label: "Policies" },
   { href: "/deals", label: "Deals" },

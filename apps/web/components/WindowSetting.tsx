@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CalendarRange } from "./icons";
 import { getSettings, saveSettings } from "../lib/settingsApi";
 
 const INVALID = "Enter a whole number from 0 to 365";
@@ -48,17 +49,23 @@ export function WindowSetting() {
 
   if (loadError) {
     return (
-      <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+      <p role="alert" className="alert-error">
         {loadError}
       </p>
     );
   }
-  if (value === null) return <p className="text-sm text-slate-500">Loading settings...</p>;
+  if (value === null) return <div className="skeleton h-48" aria-label="Loading settings" />;
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-2 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 className="font-semibold">Today screen</h2>
-      <label htmlFor="window-days" className="block text-sm font-medium">
+    <form onSubmit={submit} noValidate className="card flex flex-col gap-3 p-4 sm:p-5">
+      <span className="grid size-11 place-items-center rounded-xl bg-info-soft text-info">
+        <CalendarRange size={22} aria-hidden />
+      </span>
+      <div>
+        <h2 className="text-base font-bold text-ink">Today screen</h2>
+        <p className="text-sm text-muted">How far ahead the Today list looks for renewals.</p>
+      </div>
+      <label htmlFor="window-days" className="label mb-0">
         Show policies due within (days)
       </label>
       <input
@@ -70,18 +77,18 @@ export function WindowSetting() {
           setSaved(false);
         }}
         aria-invalid={error ? true : undefined}
-        className="h-12 w-full rounded-xl border border-slate-300 px-3 text-base"
+        className="field font-mono"
       />
       {error && (
-        <p role="alert" className="text-sm text-rose-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
-      {saved && <p className="text-sm font-medium text-green-700">Saved</p>}
+      {saved && <p className="text-sm font-medium text-ok">Saved</p>}
       <button
         type="submit"
         disabled={saving}
-        className="h-12 w-full rounded-xl bg-navy text-base font-semibold text-white disabled:opacity-60"
+        className="btn btn-primary btn-lg mt-auto w-full"
       >
         {saving ? "Saving..." : "Save"}
       </button>

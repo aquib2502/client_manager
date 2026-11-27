@@ -78,7 +78,15 @@ export interface PolicyListParams {
   status?: string;
   due?: string;
   clientId?: string;
+  insurer?: string;
+  /** Inclusive due-date range, YYYY-MM-DD. */
+  dueFrom?: string;
+  dueTo?: string;
+  /** Gross premium range in rupees. */
+  premiumMin?: number;
+  premiumMax?: number;
   page?: number;
+  pageSize?: number;
 }
 
 const json = (method: string, payload?: unknown): RequestInit =>
@@ -97,6 +105,12 @@ export function listPolicies(
   if (params.status) qs.set("status", params.status);
   if (params.due) qs.set("due", params.due);
   if (params.clientId) qs.set("clientId", params.clientId);
+  if (params.insurer) qs.set("insurer", params.insurer);
+  if (params.dueFrom) qs.set("dueFrom", params.dueFrom);
+  if (params.dueTo) qs.set("dueTo", params.dueTo);
+  if (params.premiumMin !== undefined) qs.set("premiumMin", String(params.premiumMin));
+  if (params.premiumMax !== undefined) qs.set("premiumMax", String(params.premiumMax));
+  if (params.pageSize) qs.set("pageSize", String(params.pageSize));
   if (params.page && params.page > 1) qs.set("page", String(params.page));
   const query = qs.toString();
   return request(`/api/policies${query ? `?${query}` : ""}`, {}, fetcher);

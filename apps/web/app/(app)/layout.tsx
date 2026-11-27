@@ -5,7 +5,10 @@ import { BottomTabs } from "../../components/BottomTabs";
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AuthGate>
-      <div className="mx-auto min-h-screen max-w-xl pb-24">{children}</div>
+      {/* Phone: room for the floating dock. Laptop: room for the sidebar. */}
+      <div className="app-main min-h-dvh pb-[calc(env(safe-area-inset-bottom)+7rem)] lg:pb-12">
+        {children}
+      </div>
       <BottomTabs />
     </AuthGate>
   );

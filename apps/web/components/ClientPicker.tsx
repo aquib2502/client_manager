@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listClients, type ClientDto } from "../lib/clientsApi";
+import { Initials } from "./Initials";
 import { SearchBox } from "./SearchBox";
 
 export type PickedClient =
   | { kind: "existing"; id: string; name: string; mobile: string | null }
   | { kind: "new"; name: string; mobile: string };
 
-const input =
-  "h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900";
+const input = "field";
 
 export function ClientPicker({
   value,
@@ -48,47 +48,55 @@ export function ClientPicker({
   if (value) {
     return (
       <div>
-        <span className="mb-1 block text-sm font-medium">Client</span>
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white p-3">
-          <span className="min-w-0 break-words font-semibold">
-            {value.name}
-            {value.kind === "new" && (
-              <span className="font-normal text-slate-500"> (new client)</span>
-            )}
+        <span className="label">Client</span>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft p-2 pl-3">
+          <span className="flex min-w-0 items-center gap-3">
+            <Initials name={value.name} />
+            <span className="min-w-0 break-words font-bold text-ink">
+              {value.name}
+              {value.kind === "new" && (
+                <span className="font-normal text-muted"> (new client)</span>
+              )}
+            </span>
           </span>
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="min-h-11 shrink-0 px-2 text-sm font-semibold text-navy"
+            className="btn btn-ghost min-h-11 shrink-0 px-3 text-sm"
           >
             Change
           </button>
         </div>
-        {error && <p className="mt-1 text-sm text-rose-600">{error}</p>}
+        {error && <p className="field-error">{error}</p>}
       </div>
     );
   }
 
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium">Client</span>
+      <span className="label">Client</span>
       <SearchBox onChange={onSearch} placeholder="Search client name or phone" />
       {matches && matches.length === 0 && (
-        <p className="mt-2 text-sm text-slate-500">No clients found.</p>
+        <p className="mt-2 text-sm text-muted">No clients found.</p>
       )}
       {matches && matches.length > 0 && (
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-2 overflow-hidden rounded-xl border border-line bg-surface">
           {matches.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} className="border-b border-line last:border-b-0">
               <button
                 type="button"
                 onClick={() =>
                   onChange({ kind: "existing", id: c.id, name: c.name, mobile: c.mobile })
                 }
-                className="min-h-11 w-full rounded-xl bg-white p-3 text-left shadow-sm"
+                className="flex min-h-11 w-full items-center gap-3 p-2.5 text-left transition-colors hover:bg-surface-2"
               >
-                <span className="block break-words font-semibold">{c.name}</span>
-                <span className="block text-sm text-slate-500">{c.mobile ?? "No phone"}</span>
+                <Initials name={c.name} />
+                <span className="min-w-0">
+                  <span className="block break-words font-bold text-ink">{c.name}</span>
+                  <span className="block font-mono text-sm text-muted">
+                    {c.mobile ?? "No phone"}
+                  </span>
+                </span>
               </button>
             </li>
           ))}
@@ -99,14 +107,14 @@ export function ClientPicker({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="mt-2 min-h-11 text-sm font-semibold text-navy"
+          className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-accent-ink"
         >
           + New client
         </button>
       ) : (
-        <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">
+        <div className="enter mt-3 grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-2 p-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="new-client-name" className="mb-1 block text-sm font-medium">
+            <label htmlFor="new-client-name" className="label">
               Name
             </label>
             <input
@@ -116,10 +124,10 @@ export function ClientPicker({
               autoComplete="off"
               className={input}
             />
-            {nameError && <p className="mt-1 text-sm text-rose-600">{nameError}</p>}
+            {nameError && <p className="field-error">{nameError}</p>}
           </div>
           <div>
-            <label htmlFor="new-client-mobile" className="mb-1 block text-sm font-medium">
+            <label htmlFor="new-client-mobile" className="label">
               Mobile
             </label>
             <input
@@ -138,13 +146,13 @@ export function ClientPicker({
               setNameError("");
               onChange({ kind: "new", name: newName.trim(), mobile: newMobile });
             }}
-            className="min-h-12 w-full rounded-xl bg-navy font-semibold text-white"
+            className="btn btn-primary btn-lg w-full sm:col-span-2"
           >
             Use this client
           </button>
         </div>
       )}
-      {error && <p className="mt-1 text-sm text-rose-600">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
     </div>
   );
 }
