@@ -120,6 +120,17 @@ export function registerPolicyRoutes(
     if (from && isValidDay(from)) and.push({ dueDate: { gte: toDate(from) } });
     if (to && isValidDay(to)) and.push({ dueDate: { lte: toDate(to) } });
 
+    // Gross premium range (rupees); anything that is not a number is ignored.
+    const money = (v: unknown) => {
+      const t = text(v);
+      const n = t === undefined || t === "" ? NaN : Number(t);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const premiumMin = money(query.premiumMin);
+    const premiumMax = money(query.premiumMax);
+    if (premiumMin !== undefined) and.push({ grossPremium: { gte: premiumMin } });
+    if (premiumMax !== undefined) and.push({ grossPremium: { lte: premiumMax } });
+
     const insurer = text(query.insurer);
     if (insurer)
       and.push({ insurer: { contains: escapeLike(insurer.slice(0, 100)), mode: "insensitive" } });

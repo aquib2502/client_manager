@@ -51,16 +51,17 @@ export function registerClientRoutes(app: FastifyInstance, db: Db): void {
         { id: { in: phoneIds } },
       ];
     }
-    const [items, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       db.client.findMany({
         where,
-        select: SELECT,
+        select: { ...SELECT, _count: { select: { policies: { where: { deletedAt: null } } } } },
         orderBy: [{ name: "asc" }, { createdAt: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
       db.client.count({ where }),
     ]);
+    const items = rows.map(({ _count, ...c }) => ({ ...c, policyCount: _count.policies }));
     return { items, total, page, pageSize };
   });
 

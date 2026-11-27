@@ -9,6 +9,7 @@ import { registerPolicyRoutes } from "./policies/routes";
 import { registerFollowUpRoutes } from "./policies/followups";
 import { registerRenewRoute } from "./policies/renew";
 import { registerTodayRoutes } from "./today/routes";
+import { registerStatsRoutes } from "./stats/routes";
 import { registerSettingsRoutes } from "./settings/routes";
 import { registerImportRoutes } from "./import/routes";
 import { registerAttachmentRoutes } from "./attachments/routes";
@@ -47,6 +48,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerPolicyRoutes(app, prisma, now, timeZone);
   registerFollowUpRoutes(app, prisma, now, timeZone);
   registerTodayRoutes(app, prisma, now, timeZone);
+  registerStatsRoutes(app, prisma, now, timeZone);
   registerSettingsRoutes(app, prisma);
   registerAttachmentRoutes(app, prisma, deps.uploadDir ?? resolve("uploads"), now);
   registerDealRoutes(app, prisma);
