@@ -1,0 +1,77 @@
+# Services added to the VPS stack (~/app/stack/docker-compose.yml), kept here for reference.
+# The repo is cloned at ~/app/stack/insurance-crm. Secrets live only on the server in
+# ~/app/stack/insurance-crm/.env (app) and .env.db (database); see deploy/README.md.
+#
+# Isolation: the database and API publish no ports and sit on a private network
+# (crm_internal). Only crm-web publishes a port (3010) and joins the proxy network so
+# Nginx Proxy Manager can reach it.
+
+services:
+  crm-db:
+    image: postgres:16-alpine
+    container_name: crm-db
+    env_file:
+      - ./insurance-crm/.env.db
+    volumes:
+      - /home/deployer/crm-data/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "0.5"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - crm_internal
+
+  crm-api:
+    build:
+      context: ./insurance-crm
+      dockerfile: apps/api/Dockerfile
+    container_name: crm-api
+    env_file:
+      - ./insurance-crm/.env
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - UPLOAD_DIR=/data/uploads
+      - TRUST_PROXY=loopback,uniquelocal
+      - APP_TIME_ZONE=Asia/Kolkata
+    volumes:
+      - /home/deployer/crm-data/uploads:/data/uploads
+    restart: unless-stopped
+    mem_limit: 600m
+    cpus: "0.75"
+    depends_on:
+      crm-db:
+        condition: service_healthy
+    networks:
+      - crm_internal
+
+  crm-web:
+    build:
+      context: ./insurance-crm
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_URL: http://crm-api:4000
+    container_name: crm-web
+    environment:
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+      - PORT=3010
+    ports:
+      - "3010:3010"
+    restart: unless-stopped
+    mem_limit: 500m
+    cpus: "0.75"
+    depends_on:
+      - crm-api
+    networks:
+      - crm_internal
+      - nginx_proxy
+
+# Added under the stack's top-level `networks:` key:
+#   crm_internal:
+#     name: crm_internal
+#     internal: true

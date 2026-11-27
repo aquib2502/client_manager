@@ -1,8 +1,13 @@
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 const apiUrl = process.env.API_URL ?? "http://localhost:4000";
 
 const config: NextConfig = {
+  // Production: a self-contained server (apps/web/Dockerfile). Traced from the repo root so
+  // the shared workspace package is included. API_URL is baked in at build time.
+  output: "standalone",
+  outputFileTracingRoot: resolve(process.cwd(), "../.."),
   // A big import can take a while; the default proxy timeout is 30 s.
   experimental: { proxyTimeout: 180_000 },
   transpilePackages: ["@cm/shared"],
