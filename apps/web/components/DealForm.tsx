@@ -82,7 +82,7 @@ export function DealForm({
     for (const k of VEHICLE_KEYS) {
       if (!wanted(k)) continue;
       if (k === "regYear") {
-        if (values[k]) vehicle[k] = Number(values[k]);
+        vehicle[k] = values[k] ? Number(values[k]) : null;
       } else vehicle[k] = values[k];
     }
     const payload: DealPayload = { vehicle };

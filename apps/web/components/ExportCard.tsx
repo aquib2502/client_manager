@@ -16,6 +16,9 @@ export function ExportCard() {
       <a href="/api/export/policies.xlsx" download className="btn btn-ghost btn-lg mt-auto w-full">
         <Download size={18} aria-hidden /> Download Excel
       </a>
+      <a href="/api/export/deals.xlsx" download className="btn btn-ghost btn-lg w-full">
+        <Download size={18} aria-hidden /> Download deals
+      </a>
     </section>
   );
 }

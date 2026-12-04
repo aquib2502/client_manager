@@ -9,7 +9,8 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
   // A big import can take a while; the default proxy timeout is 30 s.
-  experimental: { proxyTimeout: 180_000 },
+  // Uploads pass through here too: the default keeps only 10 MB of a body, the API takes 16 MB.
+  experimental: { proxyTimeout: 180_000, proxyClientMaxBodySize: 17 * 1024 * 1024 },
   transpilePackages: ["@cm/shared"],
   // Let a phone on the same Wi-Fi open the dev server (e.g. http://192.168.1.20:3000).
   // Without this, Next.js blocks its dev scripts for that address and the page never

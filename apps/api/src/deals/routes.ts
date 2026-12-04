@@ -22,6 +22,20 @@ import { DEAL_DETAIL_INCLUDE, DEAL_INCLUDE, toDealDto, toExpenseDto } from "./dt
 
 type Db = PrismaClient;
 
+/** Vehicle fields an edit may empty. The registration number identifies the car, so it only changes. */
+const CLEARABLE = ["makeModel", "regYear", "fuel", "engineNo", "chassisNo", "kind"] as const;
+
+/** Splits the sent vehicle into what to save and which fields were sent blank (to be emptied). */
+function splitBlanks(vehicle: unknown) {
+  if (!vehicle || typeof vehicle !== "object") return { typed: vehicle, blank: [] as string[] };
+  const entries = Object.entries(vehicle);
+  const isBlank = (v: unknown) => v === null || (typeof v === "string" && v.trim() === "");
+  return {
+    typed: Object.fromEntries(entries.filter(([, v]) => !isBlank(v))),
+    blank: entries.filter(([, v]) => isBlank(v)).map(([k]) => k),
+  };
+}
+
 const toDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 const text = (v: unknown): string | undefined => {
   const first = firstValue(v);
@@ -184,14 +198,23 @@ export function registerDealRoutes(app: FastifyInstance, db: Db): void {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return notFound(reply);
     const raw = (req.body ?? {}) as Record<string, unknown>;
-    const parsed = dealBaseSchema.partial().safeParse(raw);
+    const { typed, blank } = splitBlanks(raw.vehicle);
+    const parsed = dealBaseSchema.partial().safeParse({ ...raw, vehicle: typed });
     if (!parsed.success) return validationError(reply, parsed.error);
     const input = parsed.data;
     const existing = await db.vehicleDeal.findFirst({
       where: { id, deletedAt: null },
-      select: { vehicleId: true },
+      select: { vehicleId: true, vehicle: { select: { regNo: true, makeModel: true, regNote: true } } },
     });
     if (!existing) return notFound(reply);
+    const cleared = CLEARABLE.filter((k) => blank.includes(k));
+    const had = existing.vehicle;
+    if (blank.includes("regNo") && had.regNo) {
+      return fieldError(reply, { regNo: "Change the number instead of removing it" });
+    }
+    if (cleared.includes("makeModel") && !had.regNo && !had.regNote && !input.vehicle?.regNo) {
+      return fieldError(reply, { vehicle: "Enter the registration number or make/model" });
+    }
     if ("status" in raw && input.status === undefined) {
       return fieldError(reply, { status: "Choose in stock or sold" });
     }
@@ -206,6 +229,12 @@ export function registerDealRoutes(app: FastifyInstance, db: Db): void {
     if (input.vehicle) {
       data.vehicleId =
         (await applyVehicleEdit(db, existing.vehicleId, input.vehicle)) ?? existing.vehicleId;
+    }
+    if (cleared.length > 0) {
+      await db.vehicle.update({
+        where: { id: (data.vehicleId as string | undefined) ?? existing.vehicleId },
+        data: Object.fromEntries(cleared.map((k) => [k, null])),
+      });
     }
     await db.vehicleDeal.update({
       where: { id },
