@@ -171,3 +171,64 @@ describe("policy count on GET /api/clients", () => {
     expect(counts).toEqual({ Asha: 4, Bilal: 1 });
   });
 });
+
+describe("period on GET /api/stats", () => {
+  it("defaults to today", async () => {
+    await seed();
+    const { period } = await get("/api/stats");
+    expect(period.from).toBe("2026-11-25");
+    expect(period.to).toBe("2026-11-25");
+    expect(period.days).toEqual([{ day: "2026-11-25", due: 0, followUps: 0 }]);
+    expect(period.due).toEqual({
+      count: 0,
+      premium: 0,
+      byStatus: { follow_up: 0, promised: 0, renewed: 0, lost: 0, other: 0 },
+    });
+  });
+
+  it("counts what falls inside a range, ignoring deleted rows", async () => {
+    await seed();
+    const { period } = await get("/api/stats?from=2026-11-01&to=2026-11-30");
+    expect(period.due.count).toBe(1); // O1; the deleted policy is ignored
+    expect(period.due.premium).toBe(12000);
+    expect(period.due.byStatus.follow_up).toBe(1);
+    expect(period.followUps).toBe(3);
+    expect(period.newClients).toBe(1); // Asha, 3 Nov
+    expect(period.days).toHaveLength(30);
+    const byDay = Object.fromEntries(
+      period.days.map((d: { day: string; due: number; followUps: number }) => [d.day, d]),
+    );
+    expect(byDay["2026-11-10"]).toEqual({ day: "2026-11-10", due: 1, followUps: 0 });
+    expect(byDay["2026-11-24"]).toEqual({ day: "2026-11-24", due: 0, followUps: 1 });
+    expect(byDay["2026-11-17"].followUps).toBe(1);
+  });
+
+  it("counts renewals and new policies created in the range", async () => {
+    await seed();
+    const old = await prisma.policy.findFirstOrThrow({ where: { policyNo: "O1" } });
+    await prisma.policy.create({
+      data: {
+        clientId: old.clientId,
+        policyNo: "O1-2027",
+        renewalOfId: old.id,
+        dueDate: d("2027-11-10"),
+        createdAt: d("2026-11-20"),
+      },
+    });
+    const { period } = await get("/api/stats?from=2026-11-19&to=2026-11-21");
+    expect(period.newPolicies).toBe(1);
+    expect(period.renewals).toBe(1);
+  });
+
+  it("rejects bad dates, a reversed range and a range over a year", async () => {
+    for (const q of [
+      "from=2026-02-30&to=2026-03-01",
+      "from=yesterday&to=2026-11-25",
+      "from=2026-11-30&to=2026-11-01",
+      "from=2025-01-01&to=2026-11-25",
+    ]) {
+      const res = await app.inject({ method: "GET", url: `/api/stats?${q}`, cookies });
+      expect(res.statusCode, q).toBe(400);
+    }
+  });
+});

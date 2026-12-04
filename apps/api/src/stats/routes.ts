@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
-import { addDays, todayIso } from "@cm/shared";
+import { addDays, daysBetween, isValidDay, todayIso } from "@cm/shared";
+import { fail, firstValue } from "../http";
 import { dayOf } from "../policies/dto";
 import { windowDays } from "../settings/window";
 
@@ -30,6 +31,78 @@ const lastDayOfMonth = (key: string) => {
   return `${key}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
 };
 
+/** Longest period the dashboard may ask for, in days. */
+const MAX_PERIOD_DAYS = 366;
+
+/** Reads ?from=&to= (YYYY-MM-DD, inclusive). Missing means today; only `from` means one day. */
+export function periodOf(
+  query: Record<string, unknown>,
+  today: string,
+): { from: string; to: string } | { error: string } {
+  const read = (v: unknown) => {
+    const x = firstValue(v);
+    return typeof x === "string" && x !== "" ? x : undefined;
+  };
+  const from = read(query.from) ?? today;
+  const to = read(query.to) ?? from;
+  if (!isValidDay(from) || !isValidDay(to)) return { error: "Dates must look like 2026-11-25" };
+  if (to < from) return { error: "The end date is before the start date" };
+  if (daysBetween(from, to) + 1 > MAX_PERIOD_DAYS) return { error: "Pick a period of one year or less" };
+  return { from, to };
+}
+
+async function periodStats(
+  db: PrismaClient,
+  from: string,
+  to: string,
+  timeZone: string,
+) {
+  // Timestamps are matched by their calendar day in the app's zone, so fetch a day either side.
+  const wide = { gte: toDate(addDays(from, -1)), lt: toDate(addDays(to, 2)) };
+  const inRange = (d: Date) => {
+    const day = todayIso(d, timeZone);
+    return day >= from && day <= to;
+  };
+  const [dueRows, followUpRows, clientRows, policyRows] = await Promise.all([
+    db.policy.findMany({
+      where: { ...LIVE, dueDate: { gte: toDate(from), lte: toDate(to) } },
+      select: { dueDate: true, grossPremium: true, renewalStatus: true },
+    }),
+    db.followUp.findMany({
+      where: { policy: LIVE, date: { gte: toDate(from), lte: toDate(to) } },
+      select: { date: true },
+    }),
+    db.client.findMany({ where: { deletedAt: null, createdAt: wide }, select: { createdAt: true } }),
+    db.policy.findMany({
+      where: { ...LIVE, createdAt: wide },
+      select: { createdAt: true, renewalOfId: true },
+    }),
+  ]);
+
+  const days = new Map<string, { day: string; due: number; followUps: number }>();
+  for (let day = from; day <= to; day = addDays(day, 1)) days.set(day, { day, due: 0, followUps: 0 });
+  const byStatus = { follow_up: 0, promised: 0, renewed: 0, lost: 0, other: 0 };
+  let premium = 0;
+  for (const r of dueRows) {
+    days.get(dayOf(r.dueDate)!)!.due += 1;
+    byStatus[r.renewalStatus] += 1;
+    premium += num(r.grossPremium);
+  }
+  for (const f of followUpRows) days.get(dayOf(f.date)!)!.followUps += 1;
+  const newPolicies = policyRows.filter((p) => inRange(p.createdAt));
+
+  return {
+    from,
+    to,
+    days: [...days.values()],
+    due: { count: dueRows.length, premium, byStatus },
+    followUps: followUpRows.length,
+    newClients: clientRows.filter((c) => inRange(c.createdAt)).length,
+    newPolicies: newPolicies.length,
+    renewals: newPolicies.filter((p) => p.renewalOfId !== null).length,
+  };
+}
+
 export function registerStatsRoutes(
   app: FastifyInstance,
   db: PrismaClient,
@@ -37,8 +110,11 @@ export function registerStatsRoutes(
   timeZone: string,
 ): void {
   /** Everything the dashboard and the clients page chart, in one round trip. */
-  app.get("/api/stats", async () => {
+  app.get("/api/stats", async (req, reply) => {
     const today = todayIso(now(), timeZone);
+    const range = periodOf(req.query as Record<string, unknown>, today);
+    if ("error" in range) return fail(reply, 400, "invalid_period", range.error);
+    const periodPromise = periodStats(db, range.from, range.to, timeZone); // runs alongside the rest
     const soonEnd = addDays(today, await windowDays(db));
     // A year back (overdue renewals stay visible) and six months ahead.
     const dueMonths = monthKeys(today, 12, 19);
@@ -100,6 +176,8 @@ export function registerStatsRoutes(
       }),
     ]);
 
+    const period = await periodPromise;
+
     const byStatus = { follow_up: 0, promised: 0, renewed: 0, lost: 0, other: 0 };
     for (const g of statusGroups) byStatus[g.renewalStatus] = g._count._all;
     const byType = { New: 0, Rollover: 0, unset: 0 };
@@ -158,6 +236,7 @@ export function registerStatsRoutes(
         byWeek: [...perWeek].map(([week, count]) => ({ week, count })),
         last30Days,
       },
+      period,
     };
   });
 

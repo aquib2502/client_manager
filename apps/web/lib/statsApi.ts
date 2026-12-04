@@ -23,6 +23,17 @@ export interface Stats {
     topInsurers: { name: string; count: number; premium: number }[];
   };
   followUps: { byWeek: { week: string; count: number }[]; last30Days: number };
+  /** Numbers for the chosen dashboard period (inclusive dates). */
+  period: {
+    from: string;
+    to: string;
+    days: { day: string; due: number; followUps: number }[];
+    due: { count: number; premium: number; byStatus: Record<RenewalStatus, number> };
+    followUps: number;
+    newClients: number;
+    newPolicies: number;
+    renewals: number;
+  };
 }
 
 export interface Facets {
@@ -30,6 +41,11 @@ export interface Facets {
   premium: { min: number; max: number; buckets: number[] };
 }
 
-export const getStats = (fetcher?: typeof fetch) => request<Stats>("/api/stats", {}, fetcher);
+export const getStats = (range?: { from: string; to: string }, fetcher?: typeof fetch) =>
+  request<Stats>(
+    range ? `/api/stats?from=${range.from}&to=${range.to}` : "/api/stats",
+    {},
+    fetcher,
+  );
 export const getFacets = (fetcher?: typeof fetch) =>
   request<Facets>("/api/policies/facets", {}, fetcher);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppHeader } from "../../../components/AppHeader";
+import { PeriodPicker } from "../../../components/PeriodPicker";
 import { AreaChart, BarChart, Donut, Gauge, RankBars, Sparkline } from "../../../components/Charts";
 import {
   AlarmClock,
@@ -11,6 +12,7 @@ import {
   NotebookPen,
   Renewals,
   Rupee,
+  Users,
   type AppIcon,
 } from "../../../components/icons";
 import { STATUS_LABELS } from "../../../components/StatusBadge";
@@ -18,6 +20,7 @@ import { Pagination, Table } from "../../../components/Table";
 import { TodayRow } from "../../../components/TodayRow";
 import { formatDay } from "../../../lib/dueLabel";
 import { formatRupees, formatRupeesShort, monthLabel } from "../../../lib/format";
+import { periodLabel, rangeText, type Period } from "../../../lib/period";
 import { getStats, type Stats } from "../../../lib/statsApi";
 import { getToday, type TodayData, type TodayItem } from "../../../lib/todayApi";
 
@@ -136,7 +139,11 @@ function Queue({ data, onChanged }: { data: TodayData; onChanged: () => void }) 
           <h2 className="text-xl font-black text-ink">Follow-up queue</h2>
           <p className="text-sm text-muted">Call, message and log follow-ups without leaving this page.</p>
         </div>
-        <div role="tablist" aria-label="Queue" className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-card)]">
+        <div
+          role="tablist"
+          aria-label="Queue"
+          className="grid w-full grid-cols-3 gap-1 rounded-xl bg-surface p-1 shadow-[var(--shadow-card)] sm:flex sm:w-auto"
+        >
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -147,12 +154,12 @@ function Queue({ data, onChanged }: { data: TodayData; onChanged: () => void }) 
                 setTab(t.key);
                 setPage(1);
               }}
-              className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${tab === t.key ? "bg-primary text-on-primary" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[13px] font-bold transition-colors sm:px-3 sm:text-sm ${tab === t.key ? "bg-primary text-on-primary" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
             >
-              <t.icon size={16} aria-hidden />
-              {t.label}
+              <t.icon size={16} aria-hidden className="hidden shrink-0 sm:block" />
+              <span className="truncate">{t.label}</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums ${tab === t.key ? "bg-accent text-ink" : "bg-surface-2 text-muted"}`}
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums ${tab === t.key ? "bg-accent text-ink" : "bg-surface-2 text-muted"}`}
               >
                 {t.count}
               </span>
@@ -213,6 +220,128 @@ function Queue({ data, onChanged }: { data: TodayData; onChanged: () => void }) 
   );
 }
 
+function SectionTitle({ title, note, action }: { title: string; note?: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0">
+        <h2 className="text-xl font-black text-ink">{title}</h2>
+        {note && <p className="text-sm text-muted">{note}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Numbers for the chosen period, from /api/stats?from=&to=. */
+function PeriodSection({
+  stats,
+  period,
+  busy,
+  picker,
+}: {
+  stats: Stats;
+  period: Period;
+  busy: boolean;
+  picker: ReactNode;
+}) {
+  const [metric, setMetric] = useState<"followUps" | "due">("followUps");
+  const p = stats.period;
+  const multiDay = p.days.length > 1;
+  const dayLabel = (day: string) => formatDay(day).split(" ").slice(0, 2).join(" ");
+  const statusSlices = STATUS_ORDER.map((s) => ({
+    label: STATUS_LABELS[s],
+    value: p.due.byStatus[s],
+    color: STATUS_COLORS[s],
+  }));
+
+  return (
+    <section aria-label="Selected period" className={`space-y-4 transition-opacity ${busy ? "opacity-60" : ""}`}>
+      <SectionTitle title={periodLabel(period)} note={rangeText(p)} action={picker} />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Kpi
+          label="Renewals due"
+          value={String(p.due.count)}
+          sub={`${formatRupeesShort(p.due.premium)} premium`}
+          icon={CalendarClock}
+          tone="warn"
+          spark={multiDay ? p.days.map((d) => d.due) : undefined}
+        />
+        <Kpi
+          label="Follow-ups"
+          value={String(p.followUps)}
+          sub="logged"
+          icon={NotebookPen}
+          tone="ok"
+          spark={multiDay ? p.days.map((d) => d.followUps) : undefined}
+        />
+        <Kpi
+          label="Renewed"
+          value={String(p.renewals)}
+          sub="renewals completed"
+          icon={Renewals}
+          tone="info"
+        />
+        <Kpi
+          label="New clients"
+          value={String(p.newClients)}
+          sub={`${p.newPolicies} new ${p.newPolicies === 1 ? "policy" : "policies"}`}
+          icon={Users}
+          tone="accent"
+        />
+      </div>
+
+      {multiDay ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Panel
+            title="Day by day"
+            className="lg:col-span-2"
+            action={
+              <div role="tablist" aria-label="Measure" className="flex rounded-lg bg-surface-2 p-0.5 text-xs font-bold">
+                {(["followUps", "due"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={metric === m}
+                    onClick={() => setMetric(m)}
+                    className={`min-h-8 rounded-md px-2.5 transition-colors ${metric === m ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+                  >
+                    {m === "followUps" ? "Follow-ups" : "Renewals due"}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            <BarChart
+              key={`${metric}-${p.from}-${p.to}`}
+              height={220}
+              color={metric === "due" ? "var(--c-chart-orange)" : "var(--c-chrome)"}
+              accent={metric === "due" ? "var(--c-chrome)" : "var(--c-chart-orange)"}
+              format={(v) => (metric === "due" ? `${v} due` : `${v} follow-ups`)}
+              data={p.days.map((d) => ({
+                label: dayLabel(d.day),
+                note: formatDay(d.day),
+                value: metric === "due" ? d.due : d.followUps,
+              }))}
+            />
+          </Panel>
+          <Panel title="Status of renewals due">
+            <Donut center={String(p.due.count)} caption="due" slices={statusSlices} />
+          </Panel>
+        </div>
+      ) : (
+        <Panel title="Status of renewals due">
+          {p.due.count === 0 ? (
+            <p className="py-2 text-sm text-muted">No renewals fall due on {formatDay(p.from)}.</p>
+          ) : (
+            <Donut center={String(p.due.count)} caption="due" slices={statusSlices} />
+          )}
+        </Panel>
+      )}
+    </section>
+  );
+}
+
 function Overview({ stats, windowDays }: { stats: Stats; windowDays: number }) {
   const [metric, setMetric] = useState<"count" | "premium">("count");
   const { policies, followUps } = stats;
@@ -224,9 +353,9 @@ function Overview({ stats, windowDays }: { stats: Stats; windowDays: number }) {
 
   return (
     <div className="enter space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+      <SectionTitle title="Your book" note="Everything on file right now" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Kpi
-          className="col-span-2 sm:col-span-1"
           label="Premium book"
           value={formatRupeesShort(policies.premiumTotal)}
           sub={`${policies.total} policies, gross premium`}
@@ -257,14 +386,6 @@ function Overview({ stats, windowDays }: { stats: Stats; windowDays: number }) {
           icon={BellRing}
           tone="warn"
           href="#queue"
-        />
-        <Kpi
-          label="Follow-ups"
-          value={String(followUps.last30Days)}
-          sub="logged in the last 30 days"
-          icon={NotebookPen}
-          tone="ok"
-          spark={followUps.byWeek.map((w) => w.count)}
         />
       </div>
 
@@ -384,23 +505,35 @@ function Overview({ stats, windowDays }: { stats: Stats; windowDays: number }) {
 export default function TodayPage() {
   const [data, setData] = useState<TodayData | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [period, setPeriod] = useState<Period | null>(null); // null until the server says what "today" is
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Reloads after a follow-up keep the old numbers on screen instead of flashing.
-  const load = useCallback(async () => {
+  // Reloads (after a follow-up, or a new period) keep the old numbers on screen instead of flashing.
+  const load = useCallback(async (p: Period | null) => {
+    setBusy(true);
     try {
-      const [t, s] = await Promise.all([getToday(), getStats()]);
+      const [t, s] = await Promise.all([getToday(), getStats(p ?? undefined)]);
       setData(t);
       setStats(s);
+      if (!p) setPeriod({ key: "today", from: s.period.from, to: s.period.to });
       setError("");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(null);
   }, [load]);
+
+  const changePeriod = (p: Period) => {
+    setPeriod(p);
+    void load(p);
+  };
+  const reload = useCallback(() => load(period), [load, period]);
 
   const total = useMemo(
     () => (data ? data.counts.reminders + data.counts.overdue + data.counts.dueSoon : 0),
@@ -418,7 +551,7 @@ export default function TodayPage() {
         {error && (
           <div role="alert" className="alert-error">
             {error}{" "}
-            <button type="button" onClick={() => load()} className="min-h-11 font-bold underline">
+            <button type="button" onClick={reload} className="min-h-11 font-bold underline">
               Retry
             </button>
           </div>
@@ -426,9 +559,10 @@ export default function TodayPage() {
 
         {(!data || !stats) && !error && (
           <div role="status" aria-label="Loading dashboard" className="space-y-6">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className={`skeleton h-36 ${i === 0 ? "col-span-2 sm:col-span-1" : ""}`} />
+            <div className="skeleton h-10 w-48 rounded-lg" />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="skeleton h-36" />
               ))}
             </div>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -438,10 +572,16 @@ export default function TodayPage() {
           </div>
         )}
 
-        {data && stats && (
+        {data && stats && period && (
           <>
+            <PeriodSection
+              stats={stats}
+              period={period}
+              busy={busy}
+              picker={<PeriodPicker value={period} today={data.today} onChange={changePeriod} />}
+            />
             <Overview stats={stats} windowDays={data.windowDays} />
-            <Queue data={data} onChanged={load} />
+            <Queue data={data} onChanged={reload} />
           </>
         )}
       </div>
