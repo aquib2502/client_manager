@@ -11,6 +11,7 @@ Live at **https://asif.insulamumbaitours.in**, on the VPS (`deployer@69.62.73.16
 | Public port | `3010` (crm-web only). Nginx Proxy Manager forwards the domain here with HTTPS. |
 | Secrets | `~/app/stack/insurance-crm/.env` (app) and `.env.db` (database), server only, never in git |
 | Data | `~/crm-data/postgres`, `~/crm-data/uploads` |
+| Photo backup | `~/crm-data/uploads-backup`, copied automatically on every deploy (`crm-uploads-backup`); not copied between deploys |
 | Backups | `~/crm-data/backups`, daily at 02:15 by cron (`deploy/backup-db.sh`), 14 days kept |
 
 ## Update to the latest code
@@ -20,7 +21,7 @@ cd ~/app/stack/insurance-crm && git pull
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-This only ever touches the three `crm-*` containers. Database migrations run automatically when
+This only ever touches the `crm-*` containers. Photos are copied to the backup folder first. Database migrations run automatically when
 `crm-api` starts.
 
 ## Set or reset the login password

@@ -144,7 +144,7 @@ Test fixture: the real `Asif_Renewal 2026.xlsx` (79 rows; known: 20 rows without
 
 - Stored on VPS disk under `/data/uploads/<yyyy>/<mm>/<uuid>.<ext>`; DB holds metadata only.
 - On upload: sharp resizes to max 1600px (JPEG ~80%) and creates a 320px thumbnail; originals optionally kept for documents (PDF).
-- Limits: 15 MB per file, images + PDF only. Served only through the authenticated endpoint.
+- Limits: 6 MB per file, images + PDF only. Served only through the authenticated endpoint.
 - Phone flow: `<input type="file" accept="image/*" capture>` for camera, multiple select for gallery.
 
 ## 8. Mobile-first UI plan

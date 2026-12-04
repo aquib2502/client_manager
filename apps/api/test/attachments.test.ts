@@ -170,8 +170,8 @@ describe("things that are not allowed", () => {
     await rejected(await upload(broken), 400, "bad_image");
   });
 
-  it("rejects files over 15 MB", async () => {
-    const big = Buffer.concat([pdf(), Buffer.alloc(15 * 1024 * 1024 + 10)]);
+  it("rejects files over 6 MB", async () => {
+    const big = Buffer.concat([pdf(), Buffer.alloc(6 * 1024 * 1024 + 10)]);
     await rejected(await upload(big, { mime: "application/pdf" }), 413, "too_large");
   });
 

@@ -67,12 +67,12 @@ export function registerAttachmentRoutes(
       }
       buffer = await part.toBuffer();
       if (part.file.truncated)
-        return fail(reply, 413, "too_large", "The file is larger than 15 MB");
+        return fail(reply, 413, "too_large", "The file is larger than 6 MB");
       const field = part.fields.caption as { value?: unknown } | undefined;
       caption = typeof field?.value === "string" ? field.value : undefined;
     } catch (err) {
       if ((err as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE") {
-        return fail(reply, 413, "too_large", "The file is larger than 15 MB");
+        return fail(reply, 413, "too_large", "The file is larger than 6 MB");
       }
       return fail(reply, 400, "no_file", "Choose a photo or PDF to upload");
     }

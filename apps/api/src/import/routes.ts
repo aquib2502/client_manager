@@ -11,7 +11,7 @@ export function registerImportRoutes(app: FastifyInstance, db: PrismaClient): vo
     if (!req.isMultipart()) return fail(reply, 400, "no_file", "Choose an Excel file to upload");
     let buffer: Buffer;
     try {
-      const part = await req.file();
+      const part = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES } });
       if (!part || part.fieldname !== "file") {
         return fail(reply, 400, "no_file", "Choose an Excel file to upload");
       }

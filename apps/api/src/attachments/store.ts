@@ -3,7 +3,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import sharp from "sharp";
 
-export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024;
 const MAIN_MAX_PX = 1600;
 const THUMB_MAX_PX = 320;
 

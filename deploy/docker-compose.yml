@@ -25,6 +25,20 @@ services:
       timeout: 5s
       retries: 10
 
+  # Runs on every deploy, before the API starts: copies photos and documents to a second folder.
+  # Copy only, never delete (see copy-uploads.sh), so a file removed by mistake stays there.
+  # If the copy fails, the API does not start.
+  crm-uploads-backup:
+    image: postgres:16-alpine # already on the server; only its shell and cp are used
+    container_name: crm-uploads-backup
+    entrypoint: ["sh", "/copy-uploads.sh"]
+    volumes:
+      - /home/deployer/crm-data/uploads:/uploads:ro
+      - /home/deployer/crm-data/uploads-backup:/backup
+      - ./copy-uploads.sh:/copy-uploads.sh:ro
+    network_mode: none
+    restart: "no"
+
   crm-api:
     build:
       context: ..
@@ -47,6 +61,8 @@ services:
     depends_on:
       crm-db:
         condition: service_healthy
+      crm-uploads-backup:
+        condition: service_completed_successfully
 
   crm-web:
     build:

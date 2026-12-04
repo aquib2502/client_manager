@@ -9,7 +9,7 @@ import {
 } from "../lib/dealsApi";
 import { FileText, Trash2, Upload } from "./icons";
 
-const MAX_BYTES = 15 * 1024 * 1024;
+const MAX_BYTES = 6 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"];
 
 type Job = { key: number; file: File; error?: string; canRetry: boolean };
@@ -18,7 +18,7 @@ const refusal = (f: File) =>
   !TYPES.includes(f.type)
     ? "only photos and PDF files are allowed"
     : f.size > MAX_BYTES
-      ? "larger than 15 MB"
+      ? "larger than 6 MB"
       : undefined;
 
 export function PhotoGrid({ dealId }: { dealId: string }) {

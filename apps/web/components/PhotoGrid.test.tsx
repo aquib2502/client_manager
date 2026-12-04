@@ -61,8 +61,8 @@ describe("PhotoGrid", () => {
   it("refuses files that are too large or the wrong type before sending", async () => {
     render(<PhotoGrid dealId="d1" />);
     await screen.findByText("No photos or documents yet.");
-    choose(file("big.jpg", "image/jpeg", 16 * 1024 * 1024), file("a.zip", "application/zip"));
-    expect(screen.getByText(/big\.jpg: larger than 15 MB/)).toBeTruthy();
+    choose(file("big.jpg", "image/jpeg", 6 * 1024 * 1024 + 1), file("a.zip", "application/zip"));
+    expect(screen.getByText(/big\.jpg: larger than 6 MB/)).toBeTruthy();
     expect(screen.getByText(/a\.zip: only photos and PDF files/)).toBeTruthy();
     expect(api.uploadAttachment).not.toHaveBeenCalled();
   });
