@@ -39,6 +39,9 @@ export interface PolicyDto {
   issueStatus: string | null;
   renewalStatus: RenewalStatus;
   notes: string | null;
+  refName: string | null;
+  refMobile: string | null;
+  intermediaryName: string | null;
   createdAt: string;
   updatedAt: string;
   client: { id: string; name: string; mobile: string | null; deleted: boolean };

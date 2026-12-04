@@ -241,6 +241,13 @@ function PolicyView({ id }: { id: string }) {
                     <span className="font-mono">{policy.policyNo}</span>
                   </Detail>
                 )}
+                {policy.refName && <Detail label="Reference">{policy.refName}</Detail>}
+                {policy.refMobile && <Detail label="Reference mobile">{policy.refMobile}</Detail>}
+                {policy.intermediaryName && (
+                  <Detail label="Intermediary" wide>
+                    {policy.intermediaryName}
+                  </Detail>
+                )}
                 {policy.startDate && <Detail label="Start">{formatDay(policy.startDate)}</Detail>}
                 {policy.endDate && <Detail label="End">{formatDay(policy.endDate)}</Detail>}
                 {policy.grossPremium !== null && (

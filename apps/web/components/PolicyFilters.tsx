@@ -89,7 +89,7 @@ export function activeFilters(f: PolicyFilterValue) {
 }
 
 /** A row of the sheet: label, current value, and options that open under it. */
-function Row({
+export function Row({
   label,
   value,
   open,
@@ -126,7 +126,7 @@ function Row({
 }
 
 /** A selectable option line with a check mark. */
-function Option({
+export function Option({
   selected,
   onSelect,
   children,

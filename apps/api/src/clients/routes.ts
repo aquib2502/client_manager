@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { clientInputSchema, mobileKey } from "@cm/shared";
+import { addDays, clientInputSchema, isValidDay, mobileKey, todayIso } from "@cm/shared";
 import {
   MAX_QUERY_LENGTH,
   escapeLike,
@@ -38,11 +38,69 @@ async function idsByPhone(db: Db, key: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-export function registerClientRoutes(app: FastifyInstance, db: Db): void {
+/** The moment a calendar day begins in the given time zone. */
+function startOfDay(day: string, timeZone: string): Date {
+  const utc = new Date(`${day}T00:00:00.000Z`);
+  const local = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(utc);
+  const part = (type: string) => Number(local.find((p) => p.type === type)!.value);
+  const asUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
+  return new Date(utc.getTime() - (asUtc - utc.getTime()));
+}
+
+/** Filters from the Clients page. Anything unrecognised is ignored. */
+function clientFilters(
+  query: Record<string, unknown>,
+  today: string,
+  timeZone: string,
+): Prisma.ClientWhereInput[] {
+  const value = (key: string) => {
+    const v = firstValue(query[key]);
+    return typeof v === "string" ? v : "";
+  };
+  const and: Prisma.ClientWhereInput[] = [];
+
+  if (value("phone") === "has") and.push({ mobile: { not: null } }, { mobile: { not: "" } });
+  if (value("phone") === "none") and.push({ OR: [{ mobile: null }, { mobile: "" }] });
+
+  // Same meaning as the "With an open renewal" card: a live policy that is not renewed or lost.
+  const open: Prisma.PolicyWhereInput = {
+    deletedAt: null,
+    renewalStatus: { notIn: ["renewed", "lost"] },
+  };
+  if (value("renewal") === "open") and.push({ policies: { some: open } });
+  if (value("renewal") === "none") and.push({ policies: { none: open } });
+
+  let from = value("addedFrom");
+  const to = value("addedTo");
+  if (value("added") === "month") from = `${today.slice(0, 7)}-01`;
+  if (isValidDay(from)) and.push({ createdAt: { gte: startOfDay(from, timeZone) } });
+  if (isValidDay(to)) and.push({ createdAt: { lt: startOfDay(addDays(to, 1), timeZone) } });
+
+  return and;
+}
+
+export function registerClientRoutes(
+  app: FastifyInstance,
+  db: Db,
+  now: () => Date,
+  timeZone: string,
+): void {
   app.get("/api/clients", async (req) => {
     const { page, pageSize, q } = pagingSchema.parse(req.query);
     const term = (q ?? "").trim().slice(0, MAX_QUERY_LENGTH);
-    const where: Prisma.ClientWhereInput = { deletedAt: null };
+    const query = req.query as Record<string, unknown>;
+    const where: Prisma.ClientWhereInput = {
+      deletedAt: null,
+      AND: clientFilters(query, todayIso(now(), timeZone), timeZone),
+    };
     if (term) {
       const key = mobileKey(term);
       const phoneIds = key.length >= 3 ? await idsByPhone(db, key) : [];
@@ -55,7 +113,10 @@ export function registerClientRoutes(app: FastifyInstance, db: Db): void {
       db.client.findMany({
         where,
         select: { ...SELECT, _count: { select: { policies: { where: { deletedAt: null } } } } },
-        orderBy: [{ name: "asc" }, { createdAt: "asc" }],
+        orderBy:
+          firstValue(query.sort) === "newest"
+            ? [{ createdAt: "desc" }, { name: "asc" }]
+            : [{ name: "asc" }, { createdAt: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

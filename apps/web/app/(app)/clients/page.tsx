@@ -4,6 +4,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { AppHeader } from "../../../components/AppHeader";
 import { BarChart, Gauge, Sparkline } from "../../../components/Charts";
 import { ClientCard } from "../../../components/ClientCard";
+import {
+  activeClientFilters,
+  clientFilterParams,
+  ClientFilters,
+  NO_CLIENT_FILTERS,
+  type ClientFilterValue,
+} from "../../../components/ClientFilters";
 import { Fab, HeaderAdd } from "../../../components/Fab";
 import { Users } from "../../../components/icons";
 import { SearchBox } from "../../../components/SearchBox";
@@ -91,6 +98,7 @@ function ClientStats({ stats }: { stats: Stats | null }) {
 
 export default function ClientsPage() {
   const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<ClientFilterValue>(NO_CLIENT_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [items, setItems] = useState<ClientDto[] | null>(null);
@@ -105,7 +113,7 @@ export default function ClientsPage() {
     const ticket = ++latest.current; // ignore answers that arrive after a newer search
     setLoading(true);
     try {
-      const res = await listClients({ q, page, pageSize });
+      const res = await listClients({ q, page, pageSize, ...clientFilterParams(filters) });
       if (ticket !== latest.current) return;
       setItems(res.items);
       setTotal(res.total);
@@ -116,7 +124,7 @@ export default function ClientsPage() {
     } finally {
       if (ticket === latest.current) setLoading(false);
     }
-  }, [q, page, pageSize]);
+  }, [q, page, pageSize, filters]);
 
   useEffect(() => {
     void load();
@@ -136,15 +144,28 @@ export default function ClientsPage() {
     table.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
+  // Sorting changes the order only, so it does not count as narrowing the list.
+  const filtered = Boolean(q) || activeClientFilters(filters).some((f) => f.key !== "sort");
+
   return (
     <>
       <AppHeader
         title="Clients"
-        subtitle={items ? `${total} ${total === 1 ? "client" : "clients"}${q ? " match" : ""}` : undefined}
+        subtitle={items ? `${total} ${total === 1 ? "client" : "clients"}${filtered ? " match" : ""}` : undefined}
         actions={<HeaderAdd href="/clients/new" label="Add client" />}
       >
-        <div className="md:max-w-96">
-          <SearchBox onChange={onSearch} />
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="md:w-96 md:shrink-0">
+            <SearchBox onChange={onSearch} />
+          </div>
+          <ClientFilters
+            value={filters}
+            search={q}
+            onChange={(f) => {
+              setFilters(f);
+              setPage(1);
+            }}
+          />
         </div>
       </AppHeader>
 
@@ -168,8 +189,10 @@ export default function ClientsPage() {
               <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-ink">
                 <Users size={30} aria-hidden />
               </span>
-              <p className="font-bold text-ink">{q ? `No results for "${q}"` : "No clients yet."}</p>
-              {!q && <p className="mt-1 text-sm text-muted">Add your first one with the + button.</p>}
+              <p className="font-bold text-ink">{filtered ? "No clients match." : "No clients yet."}</p>
+              <p className="mt-1 text-sm text-muted">
+                {filtered ? "Try fewer filters or a different search." : "Add your first one with the + button."}
+              </p>
             </div>
           )}
 

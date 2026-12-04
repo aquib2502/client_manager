@@ -50,6 +50,7 @@ function LoginForm() {
         />
         <input
           id="password"
+          placeholder="Enter your password"
           type={show ? "text" : "password"}
           autoComplete="current-password"
           autoFocus

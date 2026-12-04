@@ -1,7 +1,16 @@
 import ExcelJS from "exceljs";
-import { COLUMNS } from "../src/import/columns";
 
-export const HEADERS = COLUMNS.map((c) => c.header);
+/** The 46 headings of the older sheet, which must keep importing. */
+export const HEADERS = [
+  "Sr. No", "Policy Type", "LOB", "Associate Code", "Associate Name", "RM/SA Name", "BM Name",
+  "Proposal No", "Policy No", "Payment Mode", "Premium Payment Mode", "Customer Name", "Mobile No",
+  "Email ID", "Product Name", "Sub Product Name", "Insurance Company", "Premium Payment Term",
+  "Policy Term", "Login Date", "Issuance Date", "Start Date", "End Date", "Due Date", "Due Month",
+  "Net Premium", "GST AMT", "Gross Premium", "Sum Assured", "Vehicle Reg No", "Vehicle Reg Date",
+  "VehicleMakeModel", "Engine No", "Chassis No", "CC/GVW", "Fuel Type", "SeatingCapacity",
+  "ODPremiumAmt", "TPPremiumAmt", "Status", "Policy Copy", "NCB%", "Comission Based On",
+  "Credited Premium", "Status", "Remarks ",
+];
 
 /** A complete, valid data row keyed by column index (so both "Status" columns can be set). */
 export function baseCells(): Record<number, unknown> {

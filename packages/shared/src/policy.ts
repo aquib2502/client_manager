@@ -82,6 +82,9 @@ export const policyInputSchema = z.object({
   issueStatus: optionalText,
   renewalStatus: optionalEnum(RENEWAL_STATUSES),
   notes: optionalText,
+  refName: optionalText,
+  refMobile: optionalText,
+  intermediaryName: optionalText,
 });
 export type PolicyInput = z.infer<typeof policyInputSchema>;
 

@@ -77,9 +77,9 @@ describe("cell cleaning", () => {
     const cases: [unknown, string | undefined][] = [
       [9920732667, "9920732667"],
       ["98207 32667", "9820732667"],
-      ["+91 98207-32667", "+919820732667"],
+      ["+91 98207-32667", "9820732667"],
       ["9820732667.0", "9820732667"],
-      ["09820732667", "09820732667"],
+      ["09820732667", "9820732667"],
       [null, undefined],
     ];
     for (const [input, expected] of cases) {
@@ -176,38 +176,41 @@ describe("bad and unusual rows", () => {
     expect(problems).toEqual([{ rowNumber: 3, message: expect.stringMatching(/customer name/i) }]);
   });
 
-  it("uses the end date when the due date is missing, and skips when both are missing", async () => {
+  it("uses the end date when the due date is missing, then the start date, and skips only with no date at all", async () => {
     const a = await parse([row({ "Due Date": null })]);
     expect(a.rows[0]!.policy.dueDate).toBe("2026-01-02");
     const b = await parse([row({ "Due Date": null, "End Date": null })]);
-    expect(b.rows).toHaveLength(0);
-    expect(b.problems[0]!.message).toMatch(/due date/i);
+    expect(b.rows[0]!.policy.dueDate).toBe("2026-01-02"); // one year from 2025-01-03
+    const c = await parse([row({ "Due Date": null, "End Date": null, "Start Date": null })]);
+    expect(c.rows).toHaveLength(0);
+    expect(c.problems[0]!.message).toMatch(/date/i);
   });
 
-  it("skips rows with an impossible date, text in a money cell, or an unknown policy type, without affecting other rows", async () => {
+  it("leaves out an impossible date, text in a money cell, an unknown type or NCB over 100, with a warning", async () => {
     const { rows, problems } = await parse([
       row({ "Due Date": "2026-02-30" }),
-      row({ "Policy No": "OK-1" }),
       row({ "Net Premium": "abc", "Policy No": "BAD-MONEY" }),
       row({ "Policy Type": "Weird", "Policy No": "BAD-TYPE" }),
       row({ "NCB%": 150, "Policy No": "BAD-NCB" }),
     ]);
-    expect(rows.map((r) => r.policy.policyNo)).toEqual(["OK-1"]);
-    expect(problems.map((p) => p.rowNumber)).toEqual([2, 4, 5, 6]);
-    expect(problems[0]!.message).toMatch(/due date/i);
-    expect(problems[1]!.message).toMatch(/net premium/i);
-    expect(problems[2]!.message).toMatch(/policy type/i);
-    expect(problems[3]!.message).toMatch(/ncb/i);
+    expect(problems).toEqual([]);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.policy.dueDate).toBe("2026-01-02"); // falls back to the end date
+    expect(rows[1]!.policy.netPremium).toBeUndefined();
+    expect(rows[2]!.policy.policyType).toBeUndefined();
+    expect(rows[3]!.policy.ncbPercent).toBeUndefined();
+    const text = rows.map((r) => r.warnings.join(" "));
+    expect(text[0]).toMatch(/due date/i);
+    expect(text[1]).toMatch(/net premium/i);
+    expect(text[2]).toMatch(/policy type/i);
+    expect(text[3]).toMatch(/ncb/i);
   });
 
-  it("skips a row whose money cell is too large for the database, and imports the rest", async () => {
-    const { rows, problems } = await parse([
-      row({ "Policy No": "BIG", "Sum Assured": 6203951701 * 10 }), // a policy number pasted into the wrong column
-      row({ "Policy No": "FINE" }),
-    ]);
-    expect(rows.map((r) => r.policy.policyNo)).toEqual(["FINE"]);
-    expect(problems).toHaveLength(1);
-    expect(problems[0]!.message).toMatch(/sum assured/i);
+  it("leaves out a money value too large for the database, with a warning", async () => {
+    const { rows, problems } = await parse([row({ "Sum Assured": 6203951701 * 10 })]);
+    expect(problems).toEqual([]);
+    expect(rows[0]!.policy.sumAssured).toBeUndefined();
+    expect(rows[0]!.warnings.join(" ")).toMatch(/sum assured/i);
   });
 
   it("warns about a missing policy number and keeps the row", async () => {

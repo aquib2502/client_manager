@@ -215,7 +215,7 @@ describe("PolicyForm review fixes", () => {
     );
     type(/due date/i, "2026-12-01");
     save();
-    expect(await screen.findByText(/valid phone number/i)).toBeTruthy();
+    expect(await screen.findByText(/10 digit mobile/i)).toBeTruthy();
     expect(createClient).not.toHaveBeenCalled();
     expect(onSubmit).not.toHaveBeenCalled();
   });

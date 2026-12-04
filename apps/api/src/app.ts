@@ -41,10 +41,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   app.register(registerAuth, deps);
 
-  registerClientRoutes(app, prisma);
   registerVehicleRoutes(app, prisma);
   const now = deps.now ?? (() => new Date());
   const timeZone = deps.timeZone ?? "Asia/Kolkata";
+  registerClientRoutes(app, prisma, now, timeZone);
   registerPolicyRoutes(app, prisma, now, timeZone);
   registerFollowUpRoutes(app, prisma, now, timeZone);
   registerTodayRoutes(app, prisma, now, timeZone);

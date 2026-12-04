@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeMobile, normalizeRegNo } from "./normalize";
+import { normalizeMobile, normalizeRegNo, tenDigitMobile } from "./normalize";
 
 /** Optional text: trimmed, and an empty string counts as "not given". */
 export const optionalText = z
@@ -14,14 +14,13 @@ export const optionalMobile = z
   .string()
   .optional()
   .transform((v, ctx) => {
-    const n = v ? normalizeMobile(v) : "";
-    if (n === "") return undefined;
-    const digits = [...n].filter((ch) => ch >= "0" && ch <= "9").length;
-    if (digits < 7 || digits > 15) {
-      ctx.addIssue({ code: "custom", message: "Enter a valid phone number (7 to 15 digits)" });
+    if (!v || normalizeMobile(v) === "") return undefined;
+    const ten = tenDigitMobile(v);
+    if (!ten) {
+      ctx.addIssue({ code: "custom", message: "Enter a 10 digit mobile number" });
       return z.NEVER;
     }
-    return n;
+    return ten;
   });
 
 const optionalEmail = optionalText.refine(
@@ -45,6 +44,10 @@ export const vehicleInputSchema = z
   .object({
     regNo: z.string().optional(),
     makeModel: optionalText,
+    make: optionalText,
+    model: optionalText,
+    variant: optionalText,
+    regDate: z.string().optional(),
     regYear: z.number().int().min(1900).max(2100).optional(),
     fuel: optionalText,
     ccGvw: optionalText,

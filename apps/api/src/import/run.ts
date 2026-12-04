@@ -16,10 +16,14 @@ export interface ImportReport {
 
 type Tx = Prisma.TransactionClient;
 
-const DAY_KEYS = new Set(["loginDate", "issuanceDate", "startDate", "endDate", "dueDate"]);
+const DAY_KEYS = new Set(["loginDate", "issuanceDate", "startDate", "endDate", "dueDate", "regDate"]);
 /** Progress made in the app: an old sheet must never overwrite it on re-import. */
 const KEEP_ON_UPDATE = new Set(["renewalStatus"]);
-const VEHICLE_KEYS = ["makeModel", "regYear", "fuel", "ccGvw", "seating", "engineNo", "chassisNo"];
+const VEHICLE_KEYS = ["makeModel",
+  "make",
+  "model",
+  "variant",
+  "regDate", "regYear", "fuel", "ccGvw", "seating", "engineNo", "chassisNo"];
 
 const toDb = (key: string, value: unknown) =>
   DAY_KEYS.has(key) ? new Date(`${String(value)}T00:00:00.000Z`) : value;
@@ -94,6 +98,10 @@ async function resolveClient(tx: Tx, row: ParsedRow, report: ImportReport): Prom
 
 const VEHICLE_LABELS: Record<string, string> = {
   makeModel: "make/model",
+  make: "make",
+  model: "model",
+  variant: "variant",
+  regDate: "registration date",
   regYear: "registration year",
   fuel: "fuel",
   ccGvw: "CC/GVW",
@@ -115,8 +123,8 @@ async function fillVehicle(
   for (const key of VEHICLE_KEYS) {
     const incoming = row.vehicle[key];
     if (incoming === undefined) continue;
-    if (current[key] == null) fill[key] = incoming;
-    else if (String(current[key]) !== String(incoming)) {
+    if (current[key] == null) fill[key] = toDb(key, incoming);
+    else if (!sameValue(key, current[key], incoming)) {
       report.warnings.push({
         rowNumber: row.rowNumber,
         message: `Vehicle ${existing.regNo ?? existing.regNote ?? ""} already has ${VEHICLE_LABELS[key]} "${String(current[key])}" from another row; this row says "${String(incoming)}" (kept the first)`,
@@ -142,8 +150,9 @@ async function resolveVehicle(
     return null;
   }
   report.created.vehicles++;
+  const data = Object.fromEntries(Object.entries(v).map(([key, value]) => [key, toDb(key, value)]));
   const created = await tx.vehicle.create({
-    data: v as Prisma.VehicleCreateInput,
+    data: data as Prisma.VehicleCreateInput,
     select: { id: true },
   });
   return created.id;
@@ -258,6 +267,11 @@ async function applyRow(tx: Tx, row: ParsedRow, report: ImportReport): Promise<v
 
   const vehicleId = await keepOrAttachVehicle(tx, row, existing.vehicleId, report);
   const incoming: Record<string, unknown> = { ...row.policy };
+  // The new sheet's Sum Assured is Net + GST. Never let it replace a different, older sum assured.
+  const old = existing.sumAssured?.toNumber();
+  if (row.derivedSum && old !== undefined && old !== existing.grossPremium?.toNumber()) {
+    delete incoming.sumAssured;
+  }
   if (!existing.vehicleId && vehicleId) incoming.vehicleId = vehicleId;
 
   const changes: Record<string, unknown> = {};
@@ -297,6 +311,7 @@ export async function runImport(
     ignoredColumns: parsed.ignoredColumns,
     notes: [],
   };
+  report.notes.push(...parsed.columnNotes);
   const shared = sharedPhoneCount(parsed.rows);
   if (shared > 0) {
     report.notes.push(

@@ -5,6 +5,9 @@ type Db = Pick<PrismaClient, "vehicle">;
 
 const VEHICLE_FIELDS = [
   "makeModel",
+  "make",
+  "model",
+  "variant",
   "regYear",
   "fuel",
   "ccGvw",

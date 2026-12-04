@@ -118,7 +118,7 @@ describe("bad rows", () => {
   it("skips a bad row with its row number and reason, and still imports the others", async () => {
     const rows = [
       row({ "Policy No": "GOOD-1" }),
-      row({ "Policy No": "BAD", "Due Date": "2026-02-30" }),
+      row({ "Policy No": "BAD", "Customer Name": null }),
       row({
         "Customer Name": "Other Person",
         "Mobile No": 9111111111,
@@ -128,7 +128,7 @@ describe("bad rows", () => {
     ];
     const report = (await importFile("commit", rows)).json();
     expect(report.created.policies).toBe(2);
-    expect(report.skipped).toEqual([{ rowNumber: 3, message: expect.stringMatching(/due date/i) }]);
+    expect(report.skipped).toEqual([{ rowNumber: 3, message: expect.stringMatching(/name/i) }]);
     expect(await prisma.policy.count()).toBe(2);
   });
 });
@@ -184,7 +184,7 @@ describe("who counts as the same client", () => {
 
   it("reuses an existing client with the same name and phone, and fills a missing phone", async () => {
     const withPhone = await prisma.client.create({
-      data: { name: "Asha Kumar", mobile: "09820732667" },
+      data: { name: "Asha Kumar", mobile: "9820732667" },
     });
     const withoutPhone = await prisma.client.create({ data: { name: "Ravi Shah" } });
     const report = (await importFile("commit", two())).json();

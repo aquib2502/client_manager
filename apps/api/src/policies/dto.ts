@@ -49,6 +49,9 @@ export function toPolicyDto(p: PolicyRow) {
     issueStatus: p.issueStatus,
     renewalStatus: p.renewalStatus,
     notes: p.notes,
+    refName: p.refName,
+    refMobile: p.refMobile,
+    intermediaryName: p.intermediaryName,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
     client: {

@@ -70,6 +70,7 @@ export function WindowSetting() {
       </label>
       <input
         id="window-days"
+        placeholder="e.g. 30"
         value={value}
         inputMode="numeric"
         onChange={(e) => {

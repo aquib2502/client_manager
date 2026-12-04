@@ -81,14 +81,29 @@ const jsonInit = (method: string, payload?: unknown): RequestInit =>
     ? { method }
     : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) };
 
+export interface ClientListParams {
+  q?: string;
+  page?: number;
+  pageSize?: number;
+  phone?: "has" | "none";
+  renewal?: "open" | "none";
+  added?: "month";
+  addedFrom?: string;
+  addedTo?: string;
+  sort?: "newest";
+}
+
 export function listClients(
-  params: { q?: string; page?: number; pageSize?: number },
+  params: ClientListParams,
   fetcher?: typeof fetch,
 ): Promise<{ items: ClientDto[]; total: number }> {
   const qs = new URLSearchParams();
   if (params.q) qs.set("q", params.q);
   if (params.page && params.page > 1) qs.set("page", String(params.page));
   if (params.pageSize) qs.set("pageSize", String(params.pageSize));
+  for (const key of ["phone", "renewal", "added", "addedFrom", "addedTo", "sort"] as const) {
+    if (params[key]) qs.set(key, params[key]);
+  }
   const query = qs.toString();
   return request(`/api/clients${query ? `?${query}` : ""}`, {}, fetcher);
 }

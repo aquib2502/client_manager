@@ -119,6 +119,7 @@ export function ClientPicker({
             </label>
             <input
               id="new-client-name"
+              placeholder="e.g. Rahul Sharma"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               autoComplete="off"
@@ -132,6 +133,7 @@ export function ClientPicker({
             </label>
             <input
               id="new-client-mobile"
+              placeholder="10 digit mobile number"
               value={newMobile}
               onChange={(e) => setNewMobile(e.target.value)}
               inputMode="tel"

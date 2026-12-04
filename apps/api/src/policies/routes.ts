@@ -56,6 +56,9 @@ const PLAIN_KEYS = [
   "issueStatus",
   "renewalStatus",
   "notes",
+  "refName",
+  "refMobile",
+  "intermediaryName",
 ] as const;
 
 const toDate = (day: string) => new Date(`${day}T00:00:00.000Z`);

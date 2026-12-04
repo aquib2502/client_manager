@@ -101,8 +101,13 @@ export function ClientForm({
     <form onSubmit={submit} noValidate className="page enter">
       <div className="card mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        {row("name", "Name", { autoFocus: !initial, autoComplete: "off" })}
-        {row("mobile", "Mobile", { inputMode: "tel", autoComplete: "off", onBlur: checkDuplicates })}
+        {row("name", "Name", { autoFocus: !initial, autoComplete: "off", placeholder: "e.g. Rahul Sharma" })}
+        {row("mobile", "Mobile", {
+          inputMode: "tel",
+          autoComplete: "off",
+          onBlur: checkDuplicates,
+          placeholder: "10 digit mobile number",
+        })}
       </div>
 
       {duplicates.length > 0 && (
@@ -136,15 +141,25 @@ export function ClientForm({
 
       {showMore && (
         <div className="enter grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {row("altMobile", "Alt mobile", { inputMode: "tel", autoComplete: "off" })}
-          {row("email", "Email", { type: "email", inputMode: "email", autoComplete: "off" })}
-          {row("address", "Address")}
+          {row("altMobile", "Alt mobile", {
+            inputMode: "tel",
+            autoComplete: "off",
+            placeholder: "Another 10 digit number",
+          })}
+          {row("email", "Email", {
+            type: "email",
+            inputMode: "email",
+            autoComplete: "off",
+            placeholder: "name@example.com",
+          })}
+          {row("address", "Address", { placeholder: "Flat, street, area, city" })}
           <div className="sm:col-span-2">
             <label htmlFor="f-notes" className="label">
               Notes
             </label>
             <textarea
               id="f-notes"
+              placeholder="Anything worth remembering about this client"
               rows={3}
               value={values.notes}
               onChange={(e) => set("notes")(e.target.value)}

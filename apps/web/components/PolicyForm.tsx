@@ -48,12 +48,46 @@ const MORE: FieldDef[] = [
   { key: "bmName", label: "BM name", kind: "text" },
   { key: "policyCopyStatus", label: "Policy copy status", kind: "text" },
   { key: "issueStatus", label: "Issue status", kind: "text" },
+  { key: "refName", label: "Reference name", kind: "text" },
+  { key: "refMobile", label: "Reference mobile", kind: "text" },
+  { key: "intermediaryName", label: "Intermediary name", kind: "text" },
   { key: "notes", label: "Notes", kind: "textarea" },
 ];
 
 const SCALAR_KEYS = [...ESSENTIAL, ...MORE]
   .map((f) => f.key)
   .filter((k) => k !== "regNo" && k !== "makeModel");
+const PLACEHOLDERS: Record<string, string> = {
+  insurer: "e.g. TATA AIG General Insurance",
+  regNo: "e.g. MH04AB1234",
+  makeModel: "e.g. Maruti Suzuki Ertiga VXI",
+  policyNo: "Policy number",
+  product: "e.g. Private Car",
+  subProduct: "e.g. Comprehensive",
+  proposalNo: "Proposal number",
+  netPremium: "0.00",
+  gstAmt: "0.00",
+  grossPremium: "0.00",
+  sumAssured: "0.00",
+  odPremium: "0.00",
+  tpPremium: "0.00",
+  ncbPercent: "0 to 100",
+  commissionBasedOn: "e.g. OD or Net",
+  creditedPremium: "0.00",
+  paymentMode: "e.g. Online",
+  premiumPaymentMode: "e.g. Annual",
+  associateCode: "Associate code",
+  associateName: "Associate name",
+  rmSaName: "RM or SA name",
+  bmName: "Branch manager name",
+  policyCopyStatus: "e.g. Received",
+  issueStatus: "e.g. Issued",
+  refName: "Who referred this client, or Direct",
+  refMobile: "Reference's number, or Direct",
+  intermediaryName: "e.g. broker or platform name",
+  notes: "Anything worth remembering about this policy",
+};
+
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
 
 const inputClass = "field";
@@ -207,6 +241,7 @@ export function PolicyForm({
         {f.kind === "textarea" ? (
           <textarea
             {...common}
+            placeholder={PLACEHOLDERS[f.key]}
             rows={3}
             onChange={(e) => set(f.key, e.target.value)}
             className="field"
@@ -220,6 +255,7 @@ export function PolicyForm({
         ) : (
           <input
             {...common}
+            placeholder={PLACEHOLDERS[f.key]}
             type={f.kind === "date" ? "date" : "text"}
             inputMode={f.kind === "money" ? "decimal" : f.kind === "int" ? "numeric" : undefined}
             autoComplete="off"

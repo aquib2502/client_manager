@@ -1,41 +1,31 @@
 import ExcelJS from "exceljs";
 import type { PrismaClient } from "@prisma/client";
-import { COLUMNS, renewalStatusLabel, type ColumnDef } from "../import/columns";
+import { EXPORT_COLUMNS } from "../import/columns";
 
-const DATE_FORMAT = "mm-dd-yy";
-const MONTH_FORMAT = "mmm-yy";
+const MONTHS = [
+  "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+  "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
+];
 
-type Source = Record<string, unknown> | null | undefined;
+const num = (d: { toNumber(): number } | null) => (d === null ? null : d.toNumber());
 
-const allDigits = (s: string) => s.length > 0 && [...s].every((ch) => ch >= "0" && ch <= "9");
-
-/** The workbook stores numbers where the owner typed numbers; text stays text. */
-function plainNumberOrText(value: string, maxDigits: number): string | number {
-  return allDigits(value) && value[0] !== "0" && value.length <= maxDigits ? Number(value) : value;
+function mobileCell(value: string | null) {
+  return value && /^[1-9][0-9]{9}$/.test(value) ? Number(value) : value;
 }
 
-function cellValue(def: ColumnDef, source: Source): ExcelJS.CellValue {
-  let raw = source?.[def.target!.split(".")[1]!];
-  if (def.header === "Vehicle Reg No") raw = raw ?? source?.regNote;
-  if (raw === null || raw === undefined) return null;
-  switch (def.kind) {
-    case "date":
-      return raw as Date;
-    case "money":
-      return typeof raw === "object" && "toNumber" in (raw as object)
-        ? (raw as { toNumber(): number }).toNumber()
-        : (raw as number);
-    case "int":
-      return raw as number;
-    case "phone":
-      return plainNumberOrText(String(raw), 15);
-    case "ccgvw":
-      return plainNumberOrText(String(raw), 9);
-    case "status":
-      return renewalStatusLabel(String(raw));
-    default:
-      return String(raw);
+/**
+ * Make / Model / Variant are shown separately while they still agree with the make/model text used in
+ * the app. Older records (and ones edited in the app) only have that text: it goes under Model.
+ */
+function vehicleNames(
+  v: { make: string | null; model: string | null; variant: string | null; makeModel: string | null } | null,
+) {
+  if (!v) return { make: null, model: null, variant: null };
+  const joined = [v.make, v.model, v.variant].filter(Boolean).join(" ");
+  if (joined && (!v.makeModel || v.makeModel === joined)) {
+    return { make: v.make, model: v.model, variant: v.variant };
   }
+  return { make: null, model: v.makeModel, variant: null };
 }
 
 export async function buildPoliciesWorkbook(db: PrismaClient): Promise<Buffer> {
@@ -51,39 +41,56 @@ export async function buildPoliciesWorkbook(db: PrismaClient): Promise<Buffer> {
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Sheet1");
-  const header = sheet.addRow(COLUMNS.map((c) => c.header));
+  const header = sheet.addRow(EXPORT_COLUMNS.map((c) => c.header));
   header.font = { bold: true };
 
-  policies.forEach((policy, index) => {
-    const sources: Record<string, Source> = {
-      policy: policy as unknown as Source,
-      client: policy.client as unknown as Source,
-      vehicle: policy.vehicle as unknown as Source,
+  policies.forEach((p, index) => {
+    const v = p.vehicle;
+    const end = p.endDate ?? p.dueDate;
+    const net = num(p.netPremium);
+    const gst = num(p.gstAmt);
+    const values: Record<string, ExcelJS.CellValue> = {
+      srNo: index + 1,
+      name: p.client.name,
+      mobile: mobileCell(p.client.mobile),
+      email: p.client.email,
+      product: p.product,
+      policyNo: p.policyNo,
+      insurer: p.insurer,
+      subProduct: p.subProduct,
+      regNo: v?.regNo ?? v?.regNote ?? null,
+      regDate: v?.regDate ?? v?.regYear ?? null,
+      ...vehicleNames(v),
+      refName: p.refName,
+      refMobile: p.refMobile,
+      policyTerm: p.policyTerm,
+      ncbPercent: p.ncbPercent,
+      startDate: p.startDate,
+      endDate: end,
+      dueMonth: end ? MONTHS[end.getUTCMonth()]! : null,
+      netPremium: net,
+      gstAmt: gst,
+      tpPremium: num(p.tpPremium),
+      // Sum Assured on this sheet is Net Premium + GST.
+      sumAssured:
+        net !== null && gst !== null
+          ? (Math.round(net * 100) + Math.round(gst * 100)) / 100
+          : num(p.sumAssured),
+      intermediaryName: p.intermediaryName,
     };
-    const values = COLUMNS.map((def): ExcelJS.CellValue => {
-      if (def.header === "Sr. No") return index + 1;
-      if (def.header === "Due Month") {
-        const due = policy.dueDate;
-        return due ? new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), 1)) : null;
-      }
-      if (!def.target) return null;
-      return cellValue(def, sources[def.target.split(".")[0]!]);
-    });
-    const row = sheet.addRow(values);
-    COLUMNS.forEach((def, i) => {
+    const row = sheet.addRow(EXPORT_COLUMNS.map((c) => (c.field ? (values[c.field] ?? null) : null)));
+    EXPORT_COLUMNS.forEach((c, i) => {
       const cell = row.getCell(i + 1);
-      if (cell.value === null) return;
-      if (def.header === "Due Month") cell.numFmt = MONTH_FORMAT;
-      else if (def.kind === "date") cell.numFmt = DATE_FORMAT;
-      else if (def.header === "Net Premium") cell.numFmt = "0";
+      if (c.format && cell.value !== null && !(c.field === "regDate" && typeof cell.value === "number")) {
+        cell.numFmt = c.format;
+      }
     });
   });
 
-  COLUMNS.forEach((def, i) => {
-    sheet.getColumn(i + 1).width = Math.max(11, Math.min(def.header.length + 4, 28));
+  EXPORT_COLUMNS.forEach((c, i) => {
+    sheet.getColumn(i + 1).width = c.header ? Math.max(12, Math.min(c.header.length + 4, 28)) : 4;
   });
   sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } };
 
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

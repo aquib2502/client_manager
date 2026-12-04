@@ -6,6 +6,15 @@ export function normalizeMobile(input: string): string {
   return [...input.trim()].filter((ch) => !" \t-.()".includes(ch)).join("");
 }
 
+/** A 10 digit mobile number, with a leading +91, 91 or 0 removed. Null if it is not one. */
+export function tenDigitMobile(input: string): string | null {
+  let n = normalizeMobile(input);
+  if (n.startsWith("+91")) n = n.slice(3);
+  else if (n.length === 12 && n.startsWith("91")) n = n.slice(2);
+  else if (n.length === 11 && n.startsWith("0")) n = n.slice(1);
+  return n.length === 10 && [...n].every(isDigit) ? n : null;
+}
+
 /** Same number in any format gives the same key: the last 10 digits. Used for duplicate checks. */
 export function mobileKey(input: string): string {
   return digitsOf(input).slice(-10);
