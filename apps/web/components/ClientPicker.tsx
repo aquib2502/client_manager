@@ -15,10 +15,12 @@ export function ClientPicker({
   value,
   onChange,
   error,
+  label = "Client",
 }: {
   value: PickedClient | null;
   onChange: (value: PickedClient | null) => void;
   error?: string;
+  label?: string;
 }) {
   const [term, setTerm] = useState("");
   const [matches, setMatches] = useState<ClientDto[] | null>(null);
@@ -48,7 +50,7 @@ export function ClientPicker({
   if (value) {
     return (
       <div>
-        <span className="label">Client</span>
+        <span className="label">{label}</span>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft p-2 pl-3">
           <span className="flex min-w-0 items-center gap-3">
             <Initials name={value.name} />
@@ -74,7 +76,7 @@ export function ClientPicker({
 
   return (
     <div>
-      <span className="label">Client</span>
+      <span className="label">{label}</span>
       <SearchBox onChange={onSearch} placeholder="Search client name or phone" />
       {matches && matches.length === 0 && (
         <p className="mt-2 text-sm text-muted">No clients found.</p>

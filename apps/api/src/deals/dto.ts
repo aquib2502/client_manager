@@ -15,6 +15,8 @@ export const DEAL_INCLUDE = {
       regYear: true,
       fuel: true,
       kind: true,
+      engineNo: true,
+      chassisNo: true,
     },
   },
   seller: PARTY,
